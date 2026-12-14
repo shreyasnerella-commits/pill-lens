@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useState, useEffect, useRef } from 'react';
+import React, { useState, useEffect, useRef, useCallback } from 'react';
 import {
   Sunrise,
   Sun,
@@ -33,22 +33,53 @@ import {
   KeyRound,
   Eye,
   EyeOff,
+  Bell,
+  Clock,
+  FileCheck2,
+  WifiOff,
 } from 'lucide-react';
 import {
   collection,
   addDoc,
+  setDoc,
   deleteDoc,
   doc,
   getDocs,
   onSnapshot,
   query,
-  orderBy,
   where,
   serverTimestamp,
 } from 'firebase/firestore';
 import { db } from '@/lib/firebase';
 import { verifyPillFrame } from '@/lib/pillVerifier';
-import { MedicationItem, TimeSlot, SupportedLang, PillShape } from '@/types/medication';
+import { captureAndVerifyStrip } from '@/lib/stripVerifier';
+import {
+  DEFAULT_GRACE_MINUTES,
+  DEFAULT_SLOT_TIMES,
+  DEFAULT_TIMEZONE,
+  getScheduledTimeLabel,
+  getZonedNowParts,
+  isDoseDue,
+} from '@/lib/schedule';
+import {
+  getPushPermissionState,
+  PushPermissionState,
+  registerDeviceForPush,
+  subscribeForegroundPush,
+  unregisterDeviceForPush,
+} from '@/lib/push';
+import { AlarmOverlay } from '@/components/AlarmOverlay';
+import { SafetyCard } from '@/components/SafetyCard';
+import { DemoTools } from '@/components/DemoTools';
+import {
+  MedicationItem,
+  TimeSlot,
+  SupportedLang,
+  PillShape,
+  SlotTimes,
+  VerificationMethod,
+  SafetyReport,
+} from '@/types/medication';
 
 type PortalRole = 'patient' | 'caregiver';
 
@@ -61,6 +92,10 @@ interface FamilyAccount {
   caretakerPhone: string;
   caregiverPassword: string;
   language: SupportedLang;
+  slotTimes?: SlotTimes;
+  graceMinutes?: number;
+  timezone?: string;
+  safetyReport?: SafetyReport;
 }
 
 interface ActiveSession {
@@ -76,6 +111,9 @@ interface DoseStatusRecord {
   medName: string;
   slot: TimeSlot;
   timestamp: string;
+  verifiedBy?: VerificationMethod;
+  confidence?: 'high' | 'medium' | 'low';
+  updatedAtMs?: number;
 }
 
 type DoseHistoryByDate = Record<string, Record<string, DoseStatusRecord>>;
@@ -153,6 +191,30 @@ const UI_TRANSLATIONS: Record<
     pillMatched: string;
     todayProgress: string;
     patientDetailsTitle: string;
+    doseTimesTitle: string;
+    graceMinutesLabel: string;
+    saveTimesBtn: string;
+    cameraErrorMsg: string;
+    turnOnReminders: string;
+    turnOnAlerts: string;
+    pushOn: string;
+    pushBlocked: string;
+    pushOff: string;
+    alarmTitle: string;
+    tapToHear: string;
+    dismiss: string;
+    checkStripMode: string;
+    colorOnlyMode: string;
+    checkStripBtn: string;
+    checkingStrip: string;
+    stripMatched: string;
+    stripMismatchWarning: string;
+    stripUnreadableRetry: string;
+    offlineColorBadge: string;
+    safetyTitle: string;
+    safetyNoConcerns: string;
+    safetyUnavailable: string;
+    safetyDisclaimer: string;
   }
 > = {
   'en-IN': {
@@ -184,7 +246,7 @@ const UI_TRANSLATIONS: Record<
     beforeFood: 'Before Food',
     listen: 'Listen',
     readAllSlot: 'Read All Instructions',
-    verifyPill: 'Scan Pill',
+    verifyPill: 'Check Medicine',
     markTaken: 'Taken',
     markMissed: 'Not Taken',
     takenBadge: 'Taken',
@@ -209,6 +271,30 @@ const UI_TRANSLATIONS: Record<
     pillMatched: 'Correct Pill Verified!',
     todayProgress: 'Progress',
     patientDetailsTitle: 'Patient & Caretaker Details',
+    doseTimesTitle: 'Dose Times',
+    graceMinutesLabel: 'Alert delay (minutes)',
+    saveTimesBtn: 'Save Times',
+    cameraErrorMsg: 'Camera unavailable. Please allow camera access in browser settings.',
+    turnOnReminders: 'Turn on reminders',
+    turnOnAlerts: 'Turn on alerts',
+    pushOn: 'On',
+    pushBlocked: 'Blocked',
+    pushOff: 'Off',
+    alarmTitle: 'Medicine Time',
+    tapToHear: 'Tap to hear',
+    dismiss: 'Close',
+    checkStripMode: 'Check strip',
+    colorOnlyMode: 'Scan pill (color only)',
+    checkStripBtn: 'Check strip',
+    checkingStrip: 'Reading strip...',
+    stripMatched: 'Strip Verified!',
+    stripMismatchWarning: 'This looks like a different medicine. Do not take it. Call your caretaker.',
+    stripUnreadableRetry: 'Could not read strip clearly. Hold steady and try again.',
+    offlineColorBadge: 'Offline check, color only',
+    safetyTitle: 'Safety checks',
+    safetyNoConcerns: 'No concerns found',
+    safetyUnavailable: 'Safety check unavailable',
+    safetyDisclaimer: 'Automated suggestions only — not medical advice.',
   },
   'ta-IN': {
     portalTitle: 'PillLens உள்நுழைவு',
@@ -239,7 +325,7 @@ const UI_TRANSLATIONS: Record<
     beforeFood: 'உணவுக்கு முன்',
     listen: 'கேட்கவும்',
     readAllSlot: 'அனைத்தையும் கேட்கவும்',
-    verifyPill: 'ஸ்கேன்',
+    verifyPill: 'மருந்து சரிபார்',
     markTaken: 'சாப்பிட்டேன்',
     markMissed: 'சாப்பிடவில்லை',
     takenBadge: 'சாப்பிட்டாயிற்று',
@@ -264,6 +350,30 @@ const UI_TRANSLATIONS: Record<
     pillMatched: 'சரியான மாத்திரை!',
     todayProgress: 'நிலை',
     patientDetailsTitle: 'நோயாளி & உதவியாளர் விவரங்கள்',
+    doseTimesTitle: 'மருந்து நேரங்கள்',
+    graceMinutesLabel: 'தாமத நேரம் (நிமிடங்கள்)',
+    saveTimesBtn: 'நேரத்தை சேமி',
+    cameraErrorMsg: 'கேமரா இயங்கவில்லை. கேமரா அனுமதியை வழங்கவும்.',
+    turnOnReminders: 'நினைவூட்டல் இயக்கு',
+    turnOnAlerts: 'எச்சரிக்கை இயக்கு',
+    pushOn: 'இயக்கத்தில்',
+    pushBlocked: 'தடுக்கப்பட்டது',
+    pushOff: 'நிறுத்தப்பட்டுள்ளது',
+    alarmTitle: 'மருந்து நேரம்',
+    tapToHear: 'கேட்க தட்டவும்',
+    dismiss: 'மூடு',
+    checkStripMode: 'அட்டை சரிபார்',
+    colorOnlyMode: 'மாத்திரை நிறம் மட்டும்',
+    checkStripBtn: 'அட்டையை சரிபார்',
+    checkingStrip: 'படிக்கிறது...',
+    stripMatched: 'சரியான மருந்து அட்டை!',
+    stripMismatchWarning: 'இது வேறு மருந்தாகத் தெரிகிறது. சாப்பிட வேண்டாம். உதவியாளரை அழைக்கவும்.',
+    stripUnreadableRetry: 'பெயர் தெளிவாக இல்லை. மீண்டும் முயற்சிக்கவும்.',
+    offlineColorBadge: 'ஆஃப்லைன் சரிபார்ப்பு (நிறம் மட்டும்)',
+    safetyTitle: 'பாதுகாப்பு சோதனைகள்',
+    safetyNoConcerns: 'எந்த சிக்கலும் இல்லை',
+    safetyUnavailable: 'பாதுகாப்பு சோதனை கிடைக்கவில்லை',
+    safetyDisclaimer: 'தானியங்கி பரிந்துரைகள் மட்டுமே — மருத்துவ ஆலோசனை அல்ல.',
   },
   'hi-IN': {
     portalTitle: 'PillLens पोर्टल लॉगिन',
@@ -294,7 +404,7 @@ const UI_TRANSLATIONS: Record<
     beforeFood: 'खाने से पहले',
     listen: 'सुनें',
     readAllSlot: 'सभी निर्देश सुनें',
-    verifyPill: 'स्कैन',
+    verifyPill: 'दवा जांचें',
     markTaken: 'ले लिया',
     markMissed: 'नहीं लिया',
     takenBadge: 'ले लिया गया',
@@ -319,6 +429,30 @@ const UI_TRANSLATIONS: Record<
     pillMatched: 'सही गोली की पुष्टि हुई!',
     todayProgress: 'प्रगति',
     patientDetailsTitle: 'मरीज़ और देखभालकर्ता विवरण',
+    doseTimesTitle: 'दवा का समय',
+    graceMinutesLabel: 'अलर्ट देरी (मिनट)',
+    saveTimesBtn: 'समय सहेजें',
+    cameraErrorMsg: 'कैमरा उपलब्ध नहीं है। कृपया कैमरा अनुमति दें।',
+    turnOnReminders: 'रिमाइंडर चालू करें',
+    turnOnAlerts: 'अलर्ट चालू करें',
+    pushOn: 'चालू',
+    pushBlocked: 'ब्लॉक',
+    pushOff: 'बंद',
+    alarmTitle: 'दवा का समय',
+    tapToHear: 'सुनने के लिए दबाएं',
+    dismiss: 'बंद करें',
+    checkStripMode: 'पत्ता जांचें',
+    colorOnlyMode: 'केवल रंग जांचें',
+    checkStripBtn: 'पत्ता जांचें',
+    checkingStrip: 'पढ़ा जा रहा है...',
+    stripMatched: 'सही दवा का पत्ता!',
+    stripMismatchWarning: 'यह दूसरी दवा लग रही है। इसे न लें। अपने देखभालकर्ता को कॉल करें।',
+    stripUnreadableRetry: 'नाम साफ नहीं दिखा। फिर से प्रयास करें।',
+    offlineColorBadge: 'ऑफ़लाइन जांच (केवल रंग)',
+    safetyTitle: 'सुरक्षा जांच',
+    safetyNoConcerns: 'कोई समस्या नहीं मिली',
+    safetyUnavailable: 'सुरक्षा जांच उपलब्ध नहीं है',
+    safetyDisclaimer: 'केवल स्वचालित सुझाव — चिकित्सीय सलाह नहीं।',
   },
   'te-IN': {
     portalTitle: 'PillLens పోర్టల్ లాగిన్',
@@ -349,7 +483,7 @@ const UI_TRANSLATIONS: Record<
     beforeFood: 'భోజనానికి ముందు',
     listen: 'వినండి',
     readAllSlot: 'అన్నీ వినండి',
-    verifyPill: 'స్కాన్',
+    verifyPill: 'మందు తనిఖీ',
     markTaken: 'వేసుకున్నాను',
     markMissed: 'వేసుకోలేదు',
     takenBadge: 'వేసుకున్నారు',
@@ -374,6 +508,30 @@ const UI_TRANSLATIONS: Record<
     pillMatched: 'సరైన మాత్ర నిర్ధారించబడింది!',
     todayProgress: 'పురోగతి',
     patientDetailsTitle: 'రోగి & సంరక్షకుల వివరాలు',
+    doseTimesTitle: 'మందుల సమయాలు',
+    graceMinutesLabel: 'అలర్ట్ ఆలస్యం (నిమిషాలు)',
+    saveTimesBtn: 'సమయాలు సేవ్ చేయండి',
+    cameraErrorMsg: 'కెమెరా అందుబాటులో లేదు. కెమెరా అనుమతి ఇవ్వండి.',
+    turnOnReminders: 'రిమైండర్లు ఆన్ చేయండి',
+    turnOnAlerts: 'అలర్ట్‌లు ఆన్ చేయండి',
+    pushOn: 'ఆన్',
+    pushBlocked: 'బ్లాక్ చేయబడింది',
+    pushOff: 'ఆఫ్',
+    alarmTitle: 'మందు వేసుకునే సమయం',
+    tapToHear: 'వినడానికి నొక్కండి',
+    dismiss: 'మూసివేయండి',
+    checkStripMode: 'స్ట్రిప్ తనిఖీ',
+    colorOnlyMode: 'రంగు మాత్రమే తనిఖీ',
+    checkStripBtn: 'స్ట్రిప్ తనిఖీ చేయండి',
+    checkingStrip: 'చదువుతోంది...',
+    stripMatched: 'సరైన మందు స్ట్రిప్!',
+    stripMismatchWarning: 'ఇది వేరే మందులా ఉంది. వేసుకోకండి. మీ సంరక్షకులకు కాల్ చేయండి.',
+    stripUnreadableRetry: 'పేరు స్పష్టంగా లేదు. మళ్లీ ప్రయత్నించండి.',
+    offlineColorBadge: 'ఆఫ్‌లైన్ తనిఖీ (రంగు మాత్రమే)',
+    safetyTitle: 'భద్రతా తనిఖీలు',
+    safetyNoConcerns: 'ఎటువంటి సమస్యలు లేవు',
+    safetyUnavailable: 'భద్రతా తనిఖీ అందుబాటులో లేదు',
+    safetyDisclaimer: 'స్వయంచాలక సూచనలు మాత్రమే — వైద్య సలహా కాదు.',
   },
 };
 
@@ -423,6 +581,24 @@ function normalizePhone(phone: string): string {
   return phone.replace(/\s+/g, '').trim();
 }
 
+function resolveFamilyId(account: FamilyAccount): string {
+  if (account.id) return account.id;
+  const userPart = normalizePhone(account.userPhone);
+  const carePart = normalizePhone(account.caretakerPhone);
+  return `family_${userPart}_${carePart}`;
+}
+
+function computeRegimenSignature(meds: MedicationItem[]): string {
+  return meds
+    .map((m) => {
+      const namePart = m.drugName.trim().toLowerCase();
+      const slotsPart = [...m.slots].sort().join(',');
+      return `${namePart}_${m.dosageCount}_${slotsPart}_${m.afterFood}`;
+    })
+    .sort()
+    .join(';;');
+}
+
 function buildLocalizedScripts(
   count: number,
   color: MedicationItem['colorCategory'],
@@ -434,11 +610,16 @@ function buildLocalizedScripts(
   const hiFood = afterFood ? 'खाने के बाद' : 'खाने से पहले';
   const teFood = afterFood ? 'భోజనం తర్వాత' : 'భోజనానికి ముందు';
 
+  const enForm = shape === 'capsule' ? 'capsule' : 'tablet';
+  const taForm = shape === 'capsule' ? 'கேப்சூல்' : 'மாத்திரை';
+  const hiForm = shape === 'capsule' ? 'कैप्सूल' : 'गोली';
+  const teForm = shape === 'capsule' ? 'క్యాప్సూల్' : 'మాత్ర';
+
   return {
-    'en-IN': `Take ${count} ${color} ${shape} ${shape === 'capsule' ? 'capsule' : 'tablet'} ${enFood}.`,
-    'ta-IN': `${taFood}, ${count} ${shape === 'capsule' ? 'கேப்சூல்' : 'மாத்திரை'} சாப்பிடவும்.`,
-    'hi-IN': `${hiFood}, ${count} ${shape === 'capsule' ? 'कैप्सूल' : 'गोली'} लें।`,
-    'te-IN': `${teFood}, ${count} ${shape === 'capsule' ? 'క్యాప్సూల్' : 'మాత్ర'} వేసుకోండి.`,
+    'en-IN': `Take ${count} ${color} ${shape} ${enForm} ${enFood}.`,
+    'ta-IN': `${taFood}, ${count} ${taForm} சாப்பிடவும்.`,
+    'hi-IN': `${hiFood}, ${count} ${hiForm} लें।`,
+    'te-IN': `${teFood}, ${count} ${teForm} వేసుకోండి.`,
   };
 }
 
@@ -447,14 +628,12 @@ export default function PillLensApp() {
   const [savedAccount, setSavedAccount] = useState<FamilyAccount | null>(null);
   const [hydrated, setHydrated] = useState(false);
 
-  // Portal Auth Screen State
   const [portalRole, setPortalRole] = useState<PortalRole>('patient');
   const [authMode, setAuthMode] = useState<'register' | 'signin'>('register');
   const [showPassword, setShowPassword] = useState(false);
   const [authError, setAuthError] = useState<string | null>(null);
   const [authLoading, setAuthLoading] = useState(false);
 
-  // Registration Form State
   const [name, setName] = useState('');
   const [age, setAge] = useState('');
   const [userPhone, setUserPhone] = useState('');
@@ -463,28 +642,31 @@ export default function PillLensApp() {
   const [caregiverPassword, setCaregiverPassword] = useState('');
   const [selectedLang, setSelectedLang] = useState<SupportedLang>('en-IN');
 
-  // Sign-In Form State
   const [loginPhone, setLoginPhone] = useState('');
   const [loginPassword, setLoginPassword] = useState('');
 
-  // Main Dashboard State
   const [activeSlot, setActiveSlot] = useState<TimeSlot>('morning');
   const [lang, setLang] = useState<SupportedLang>('en-IN');
   const [medications, setMedications] = useState<MedicationItem[]>(DEMO_MEDS);
   const [doseHistory, setDoseHistory] = useState<DoseHistoryByDate>({});
 
-  // Calendar State
-  const todayKey = formatDateKey(new Date());
-  const [selectedDateKey, setSelectedDateKey] = useState<string>(todayKey);
-  const [calendarMonth, setCalendarMonth] = useState<Date>(
-    () => new Date(new Date().getFullYear(), new Date().getMonth(), 1)
-  );
+  const [slotTimesInput, setSlotTimesInput] = useState<SlotTimes>(DEFAULT_SLOT_TIMES);
+  const [graceInput, setGraceInput] = useState<number>(DEFAULT_GRACE_MINUTES);
+  const [savingTimes, setSavingTimes] = useState(false);
+  const [timesSavedBadge, setTimesSavedBadge] = useState(false);
 
-  // Caregiver Rx Scan State
+  const [pushPerm, setPushPerm] = useState<PushPermissionState>('default');
+  const [pushBanner, setPushBanner] = useState<{ title: string; body: string } | null>(null);
+  const [alarmSlot, setAlarmSlot] = useState<TimeSlot | null>(null);
+  const [dismissedAlarmKeys, setDismissedAlarmKeys] = useState<Record<string, boolean>>({});
+
+  const [todayKey, setTodayKey] = useState<string>('');
+  const [selectedDateKey, setSelectedDateKey] = useState<string>('');
+  const [calendarMonth, setCalendarMonth] = useState<Date>(() => new Date(2026, 0, 1));
+
   const [uploading, setUploading] = useState(false);
   const [scanError, setScanError] = useState<string | null>(null);
 
-  // Caregiver Manual Entry State
   const [manualName, setManualName] = useState('');
   const [manualCount, setManualCount] = useState<number>(1);
   const [manualSlots, setManualSlots] = useState<TimeSlot[]>(['morning']);
@@ -494,23 +676,48 @@ export default function PillLensApp() {
   const [addingManual, setAddingManual] = useState(false);
   const [manualError, setManualError] = useState<string | null>(null);
 
-  // Live Camera Verification State
   const [verifyingMed, setVerifyingMed] = useState<MedicationItem | null>(null);
-  const [verifyStatus, setVerifyStatus] = useState<'scanning' | 'matched'>('scanning');
+  const [verifyMode, setVerifyMode] = useState<'strip' | 'color'>('strip');
+  const [verifyStatus, setVerifyStatus] = useState<
+    'scanning' | 'checking_strip' | 'matched' | 'mismatch' | 'unreadable'
+  >('scanning');
+  const [verifyFeedback, setVerifyFeedback] = useState<string | null>(null);
+  const [stripFailures, setStripFailures] = useState<number>(0);
+  const [offlineColorFallback, setOfflineColorFallback] = useState<boolean>(false);
+  const [cameraError, setCameraError] = useState<string | null>(null);
   const videoRef = useRef<HTMLVideoElement | null>(null);
   const streamRef = useRef<MediaStream | null>(null);
 
+  const [safetyLoading, setSafetyLoading] = useState(false);
+  const [safetyUnavailable, setSafetyUnavailable] = useState(false);
+
+  const [isDemoUrl, setIsDemoUrl] = useState(false);
+  const [graceOverride, setGraceOverride] = useState<number | null>(null);
+
   const t = UI_TRANSLATIONS[session ? lang : selectedLang];
 
-  // Hydrate saved account & active portal session
   useEffect(() => {
     try {
+      const now = new Date();
+      const currentDayKey = formatDateKey(now);
+      setTodayKey(currentDayKey);
+      setSelectedDateKey(currentDayKey);
+      setCalendarMonth(new Date(now.getFullYear(), now.getMonth(), 1));
+
+      if (typeof window !== 'undefined') {
+        const params = new URLSearchParams(window.location.search);
+        setIsDemoUrl(params.get('demo') === '1');
+        setPushPerm(getPushPermissionState());
+      }
+
       const rawAccount = localStorage.getItem(ACCOUNT_STORAGE_KEY);
       if (rawAccount) {
         const parsedAcc = JSON.parse(rawAccount) as FamilyAccount;
         setSavedAccount(parsedAcc);
         setAuthMode('signin');
         setLoginPhone(parsedAcc.userPhone);
+        setSlotTimesInput({ ...DEFAULT_SLOT_TIMES, ...(parsedAcc.slotTimes || {}) });
+        setGraceInput(parsedAcc.graceMinutes ?? DEFAULT_GRACE_MINUTES);
       }
 
       const rawSession = localStorage.getItem(SESSION_STORAGE_KEY);
@@ -519,6 +726,8 @@ export default function PillLensApp() {
         setSession(parsedSession);
         setLang(parsedSession.account.language || 'en-IN');
         setSelectedLang(parsedSession.account.language || 'en-IN');
+        setSlotTimesInput({ ...DEFAULT_SLOT_TIMES, ...(parsedSession.account.slotTimes || {}) });
+        setGraceInput(parsedSession.account.graceMinutes ?? DEFAULT_GRACE_MINUTES);
       }
 
       const savedHistory = localStorage.getItem(DOSE_HISTORY_STORAGE_KEY);
@@ -532,7 +741,18 @@ export default function PillLensApp() {
     }
   }, []);
 
-  // Pre-fill phone field when switching portal tabs on Sign In screen
+  useEffect(() => {
+    let unsub: (() => void) | undefined;
+    subscribeForegroundPush((banner) => {
+      setPushBanner(banner);
+    }).then((fn) => {
+      unsub = fn;
+    });
+    return () => {
+      if (unsub) unsub();
+    };
+  }, []);
+
   const handleSelectPortalRole = (role: PortalRole) => {
     setPortalRole(role);
     setAuthError(null);
@@ -542,26 +762,209 @@ export default function PillLensApp() {
     }
   };
 
-  // Sync medications from Firestore
   useEffect(() => {
-    const q = query(collection(db, 'medications'), orderBy('createdAt', 'desc'));
+    if (!session) return;
+    const familyId = resolveFamilyId(session.account);
+
+    const qScoped = query(collection(db, 'medications'), where('familyId', '==', familyId));
     const unsub = onSnapshot(
-      q,
-      (snapshot) => {
+      qScoped,
+      async (snapshot) => {
         if (!snapshot.empty) {
-          const items = snapshot.docs.map((docSnap) => ({
-            id: docSnap.id,
-            ...docSnap.data(),
-          })) as MedicationItem[];
+          const items = snapshot.docs
+            .map((docSnap) => ({
+              id: docSnap.id,
+              ...docSnap.data(),
+            }))
+            .sort((a, b) => {
+              const ta = (a as { createdAt?: { seconds?: number } }).createdAt?.seconds || 0;
+              const tb = (b as { createdAt?: { seconds?: number } }).createdAt?.seconds || 0;
+              return tb - ta;
+            }) as MedicationItem[];
           setMedications(items);
+          return;
+        }
+
+        if (session.account.caretakerPhone) {
+          try {
+            const legacySnap = await getDocs(
+              query(
+                collection(db, 'medications'),
+                where('caretakerPhone', '==', session.account.caretakerPhone)
+              )
+            );
+            if (!legacySnap.empty) {
+              const legacyItems = legacySnap.docs.map((docSnap) => ({
+                id: docSnap.id,
+                ...docSnap.data(),
+              })) as MedicationItem[];
+              setMedications(legacyItems);
+            }
+          } catch {
+            // Keep fallback DEMO_MEDS offline
+          }
         }
       },
       (err) => {
-        console.warn('Firestore offline fallback:', err.message);
+        console.warn('Medications offline fallback:', err.message);
       }
     );
+
     return () => unsub();
-  }, []);
+  }, [session]);
+
+  useEffect(() => {
+    if (!session) return;
+    const familyId = resolveFamilyId(session.account);
+
+    const qLogs = query(collection(db, 'dose_logs'), where('familyId', '==', familyId));
+    const unsub = onSnapshot(
+      qLogs,
+      (snapshot) => {
+        if (snapshot.empty) return;
+        setDoseHistory((prev) => {
+          const merged: DoseHistoryByDate = { ...prev };
+
+          for (const docSnap of snapshot.docs) {
+            const d = docSnap.data();
+            const dateStr = String(d.dateStr || '');
+            const medId = String(d.medId || '');
+            const slot = d.slot as TimeSlot;
+            const status = d.status as DoseStatus;
+            if (!dateStr || !medId || !slot || (status !== 'taken' && status !== 'missed')) continue;
+
+            const updatedAtMs =
+              typeof d.updatedAt?.toMillis === 'function'
+                ? d.updatedAt.toMillis()
+                : typeof d.createdAt?.toMillis === 'function'
+                ? d.createdAt.toMillis()
+                : typeof d.timestamp === 'number'
+                ? d.timestamp
+                : 0;
+
+            const entryKey = `${medId}_${slot}`;
+            const existing = merged[dateStr]?.[entryKey];
+            if (!existing || updatedAtMs >= (existing.updatedAtMs || 0)) {
+              const timeFormatted = updatedAtMs
+                ? new Date(updatedAtMs).toLocaleTimeString([], {
+                    hour: '2-digit',
+                    minute: '2-digit',
+                  })
+                : existing?.timestamp || '';
+
+              merged[dateStr] = {
+                ...(merged[dateStr] || {}),
+                [entryKey]: {
+                  status,
+                  medId,
+                  medName: String(d.drugName || existing?.medName || 'Medicine'),
+                  slot,
+                  timestamp: timeFormatted,
+                  verifiedBy: d.verifiedBy,
+                  confidence: d.confidence,
+                  updatedAtMs,
+                },
+              };
+            }
+          }
+
+          try {
+            localStorage.setItem(DOSE_HISTORY_STORAGE_KEY, JSON.stringify(merged));
+          } catch {
+            // Ignore storage write errors
+          }
+          return merged;
+        });
+      },
+      (err) => {
+        console.warn('Dose logs offline fallback:', err.message);
+      }
+    );
+
+    return () => unsub();
+  }, [session]);
+
+  useEffect(() => {
+    if (!session?.account.id) return;
+    const unsub = onSnapshot(
+      doc(db, 'family_accounts', session.account.id),
+      (docSnap) => {
+        if (!docSnap.exists()) return;
+        const data = docSnap.data() as Partial<FamilyAccount>;
+        setSession((prev) => {
+          if (!prev) return prev;
+          const updatedAcc = { ...prev.account, ...data };
+          const updatedSess = { ...prev, account: updatedAcc };
+          localStorage.setItem(ACCOUNT_STORAGE_KEY, JSON.stringify(updatedAcc));
+          localStorage.setItem(SESSION_STORAGE_KEY, JSON.stringify(updatedSess));
+          return updatedSess;
+        });
+      },
+      () => {}
+    );
+    return () => unsub();
+  }, [session?.account.id]);
+
+  useEffect(() => {
+    if (!session || session.role !== 'caregiver') return;
+    if (medications.length === 0) return;
+
+    const sig = computeRegimenSignature(medications);
+    if (session.account.safetyReport?.signature === sig) return;
+
+    const timer = setTimeout(async () => {
+      setSafetyLoading(true);
+      setSafetyUnavailable(false);
+      try {
+        const res = await fetch('/api/check-safety', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            medications: medications.map((m) => ({
+              drugName: m.drugName,
+              dosageCount: m.dosageCount,
+              slots: m.slots,
+              afterFood: m.afterFood,
+            })),
+          }),
+        });
+
+        if (!res.ok) {
+          setSafetyUnavailable(true);
+          return;
+        }
+
+        const data = await res.json();
+        const report: SafetyReport = {
+          signature: sig,
+          checkedAt: new Date().toISOString(),
+          genericsByDrug: data.genericsByDrug || {},
+          flags: data.flags || [],
+        };
+
+        const updatedAccount = { ...session.account, safetyReport: report };
+        const updatedSession = { ...session, account: updatedAccount };
+        setSession(updatedSession);
+        setSavedAccount(updatedAccount);
+        localStorage.setItem(ACCOUNT_STORAGE_KEY, JSON.stringify(updatedAccount));
+        localStorage.setItem(SESSION_STORAGE_KEY, JSON.stringify(updatedSession));
+
+        if (session.account.id) {
+          await setDoc(
+            doc(db, 'family_accounts', session.account.id),
+            { safetyReport: report },
+            { merge: true }
+          ).catch(() => {});
+        }
+      } catch {
+        setSafetyUnavailable(true);
+      } finally {
+        setSafetyLoading(false);
+      }
+    }, 2000);
+
+    return () => clearTimeout(timer);
+  }, [session, medications]);
 
   const handleLanguageSwitch = (newLang: SupportedLang) => {
     setLang(newLang);
@@ -576,7 +979,6 @@ export default function PillLensApp() {
     }
   };
 
-  // Register New Family Account (Sets up both Patient & Caregiver passwords)
   const handleRegisterSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setAuthError(null);
@@ -593,6 +995,11 @@ export default function PillLensApp() {
       return;
     }
 
+    const detectedTz =
+      typeof Intl !== 'undefined'
+        ? Intl.DateTimeFormat().resolvedOptions().timeZone || DEFAULT_TIMEZONE
+        : DEFAULT_TIMEZONE;
+
     const newAccount: FamilyAccount = {
       patientName: name.trim(),
       age: age.trim(),
@@ -601,6 +1008,9 @@ export default function PillLensApp() {
       caretakerPhone: normalizePhone(caretakerPhone),
       caregiverPassword: caregiverPassword.trim(),
       language: selectedLang,
+      slotTimes: DEFAULT_SLOT_TIMES,
+      graceMinutes: DEFAULT_GRACE_MINUTES,
+      timezone: detectedTz,
     };
 
     setAuthLoading(true);
@@ -619,13 +1029,14 @@ export default function PillLensApp() {
       localStorage.setItem(SESSION_STORAGE_KEY, JSON.stringify(newSession));
       setSavedAccount(newAccount);
       setLang(selectedLang);
+      setSlotTimesInput(DEFAULT_SLOT_TIMES);
+      setGraceInput(DEFAULT_GRACE_MINUTES);
       setSession(newSession);
     } finally {
       setAuthLoading(false);
     }
   };
 
-  // Sign In to Patient or Caregiver Portal with Phone + Password
   const handleSignInSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setAuthError(null);
@@ -640,7 +1051,6 @@ export default function PillLensApp() {
 
     setAuthLoading(true);
     try {
-      // 1. Check local cached account first (works offline)
       if (savedAccount) {
         const expectedPhone =
           portalRole === 'patient'
@@ -655,12 +1065,13 @@ export default function PillLensApp() {
           const newSession: ActiveSession = { role: portalRole, account: savedAccount };
           localStorage.setItem(SESSION_STORAGE_KEY, JSON.stringify(newSession));
           setLang(savedAccount.language || 'en-IN');
+          setSlotTimesInput({ ...DEFAULT_SLOT_TIMES, ...(savedAccount.slotTimes || {}) });
+          setGraceInput(savedAccount.graceMinutes ?? DEFAULT_GRACE_MINUTES);
           setSession(newSession);
           return;
         }
       }
 
-      // 2. Query Firestore family_accounts for cross-device login
       const phoneField = portalRole === 'patient' ? 'userPhone' : 'caretakerPhone';
       const passField = portalRole === 'patient' ? 'patientPassword' : 'caregiverPassword';
       const q = query(
@@ -678,13 +1089,12 @@ export default function PillLensApp() {
         localStorage.setItem(SESSION_STORAGE_KEY, JSON.stringify(newSession));
         setSavedAccount(accountData);
         setLang(accountData.language || 'en-IN');
+        setSlotTimesInput({ ...DEFAULT_SLOT_TIMES, ...(accountData.slotTimes || {}) });
+        setGraceInput(accountData.graceMinutes ?? DEFAULT_GRACE_MINUTES);
         setSession(newSession);
       } else {
-        setAuthError(
-          `Invalid ${
-            portalRole === 'patient' ? 'Patient' : 'Caregiver'
-          } phone number or password.`
-        );
+        const roleLabel = portalRole === 'patient' ? 'Patient' : 'Caregiver';
+        setAuthError(`Invalid ${roleLabel} phone number or password.`);
       }
     } catch {
       setAuthError('Unable to verify credentials. Check your connection or details.');
@@ -693,7 +1103,10 @@ export default function PillLensApp() {
     }
   };
 
-  const handleLogout = () => {
+  const handleLogout = async () => {
+    if (session?.account) {
+      await unregisterDeviceForPush(resolveFamilyId(session.account));
+    }
     localStorage.removeItem(SESSION_STORAGE_KEY);
     if (savedAccount) {
       setAuthMode('signin');
@@ -705,84 +1118,245 @@ export default function PillLensApp() {
     setSession(null);
   };
 
-  const getPeriodInstruction = (med: MedicationItem, slot: TimeSlot) => {
-    const slotPrefix =
-      slot === 'morning'
-        ? t.morningPrefix
-        : slot === 'afternoon'
-        ? t.afternoonPrefix
-        : t.nightPrefix;
-    const baseScript = med.audioScripts?.[lang] || med.audioScripts?.['en-IN'] || med.drugName;
-    return `${slotPrefix} ${baseScript}`;
+  const handleEnablePush = async () => {
+    if (!session) return;
+    const res = await registerDeviceForPush({
+      familyDocId: resolveFamilyId(session.account),
+      role: session.role,
+      language: lang,
+    });
+    setPushPerm(res.permission);
   };
 
-  const speakPrompt = (med: MedicationItem, slot: TimeSlot = activeSlot) => {
-    if (typeof window === 'undefined' || !('speechSynthesis' in window)) return;
-    window.speechSynthesis.cancel();
-    const utterance = new SpeechSynthesisUtterance(getPeriodInstruction(med, slot));
-    utterance.lang = lang;
-    utterance.rate = 0.9;
-    window.speechSynthesis.speak(utterance);
-    if (navigator.vibrate) navigator.vibrate(80);
+  const handleSaveDoseTimes = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!session) return;
+    setSavingTimes(true);
+    try {
+      const updatedAccount: FamilyAccount = {
+        ...session.account,
+        slotTimes: slotTimesInput,
+        graceMinutes: Math.max(1, Number(graceInput) || DEFAULT_GRACE_MINUTES),
+      };
+      const updatedSession = { ...session, account: updatedAccount };
+      setSession(updatedSession);
+      setSavedAccount(updatedAccount);
+      localStorage.setItem(ACCOUNT_STORAGE_KEY, JSON.stringify(updatedAccount));
+      localStorage.setItem(SESSION_STORAGE_KEY, JSON.stringify(updatedSession));
+
+      if (session.account.id) {
+        await setDoc(
+          doc(db, 'family_accounts', session.account.id),
+          {
+            slotTimes: updatedAccount.slotTimes,
+            graceMinutes: updatedAccount.graceMinutes,
+          },
+          { merge: true }
+        ).catch(() => {});
+      }
+      setTimesSavedBadge(true);
+      setTimeout(() => setTimesSavedBadge(false), 2000);
+    } finally {
+      setSavingTimes(false);
+    }
   };
 
-  const speakAllForSlot = () => {
-    if (typeof window === 'undefined' || !('speechSynthesis' in window) || slotMeds.length === 0)
-      return;
-    window.speechSynthesis.cancel();
-    const combined = slotMeds.map((m) => getPeriodInstruction(m, activeSlot)).join(' ');
-    const utterance = new SpeechSynthesisUtterance(combined);
-    utterance.lang = lang;
-    utterance.rate = 0.9;
-    window.speechSynthesis.speak(utterance);
-  };
+  const getPeriodInstruction = useCallback(
+    (med: MedicationItem, slot: TimeSlot) => {
+      const slotPrefix =
+        slot === 'morning'
+          ? t.morningPrefix
+          : slot === 'afternoon'
+          ? t.afternoonPrefix
+          : t.nightPrefix;
+      const baseScript = med.audioScripts?.[lang] || med.audioScripts?.['en-IN'] || med.drugName;
+      return `${slotPrefix} ${baseScript}`;
+    },
+    [lang, t.afternoonPrefix, t.morningPrefix, t.nightPrefix]
+  );
 
-  const recordDoseStatus = (
-    med: MedicationItem,
-    slot: TimeSlot,
-    status: DoseStatus,
-    targetDate: string = selectedDateKey
-  ) => {
-    const entryKey = `${med.id}_${slot}`;
-    const record: DoseStatusRecord = {
-      status,
-      medId: med.id,
-      medName: med.drugName,
-      slot,
-      timestamp: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
+  const speakPrompt = useCallback(
+    (med: MedicationItem, slot: TimeSlot = activeSlot): boolean => {
+      if (typeof window === 'undefined' || !('speechSynthesis' in window)) return false;
+      try {
+        window.speechSynthesis.cancel();
+        const utterance = new SpeechSynthesisUtterance(getPeriodInstruction(med, slot));
+        utterance.lang = lang;
+        utterance.rate = 0.9;
+        window.speechSynthesis.speak(utterance);
+        if (navigator.vibrate) navigator.vibrate(80);
+        return true;
+      } catch {
+        return false;
+      }
+    },
+    [activeSlot, getPeriodInstruction, lang]
+  );
+
+  const speakWarningText = useCallback(
+    (text: string) => {
+      if (typeof window === 'undefined' || !('speechSynthesis' in window)) return;
+      try {
+        window.speechSynthesis.cancel();
+        const utterance = new SpeechSynthesisUtterance(text);
+        utterance.lang = lang;
+        utterance.rate = 0.9;
+        window.speechSynthesis.speak(utterance);
+      } catch {
+        // Fail safely
+      }
+    },
+    [lang]
+  );
+
+  const slotMeds = medications.filter((m) => m.slots.includes(activeSlot));
+
+  const speakAllForSlot = useCallback(
+    (targetSlot: TimeSlot = activeSlot): boolean => {
+      const medsToSpeak = medications.filter((m) => m.slots.includes(targetSlot));
+      if (typeof window === 'undefined' || !('speechSynthesis' in window) || medsToSpeak.length === 0)
+        return false;
+      try {
+        window.speechSynthesis.cancel();
+        const combined = medsToSpeak.map((m) => getPeriodInstruction(m, targetSlot)).join(' ');
+        const utterance = new SpeechSynthesisUtterance(combined);
+        utterance.lang = lang;
+        utterance.rate = 0.9;
+        window.speechSynthesis.speak(utterance);
+        return true;
+      } catch {
+        return false;
+      }
+    },
+    [activeSlot, getPeriodInstruction, lang, medications]
+  );
+
+  const triggerCaregiverAlert = useCallback(
+    (med: MedicationItem, slot: TimeSlot, eventType: 'missed' | 'mismatch', detectedName?: string) => {
+      if (!session) return;
+      fetch('/api/notify-caregiver', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          familyId: resolveFamilyId(session.account),
+          medId: med.id,
+          drugName: med.drugName,
+          slot,
+          eventType,
+          detectedName,
+        }),
+      }).catch(() => {});
+    },
+    [session]
+  );
+
+  const recordDoseStatus = useCallback(
+    (
+      med: MedicationItem,
+      slot: TimeSlot,
+      status: DoseStatus,
+      targetDate: string = selectedDateKey,
+      options?: { verifiedBy?: VerificationMethod; confidence?: 'high' | 'medium' | 'low' }
+    ) => {
+      const effectiveDate = targetDate || formatDateKey(new Date());
+      const nowMs = Date.now();
+      const entryKey = `${med.id}_${slot}`;
+      const verifiedBy: VerificationMethod = options?.verifiedBy || 'manual';
+
+      const record: DoseStatusRecord = {
+        status,
+        medId: med.id,
+        medName: med.drugName,
+        slot,
+        timestamp: new Date(nowMs).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
+        verifiedBy,
+        confidence: options?.confidence,
+        updatedAtMs: nowMs,
+      };
+
+      setDoseHistory((prev) => {
+        const updated: DoseHistoryByDate = {
+          ...prev,
+          [effectiveDate]: {
+            ...(prev[effectiveDate] || {}),
+            [entryKey]: record,
+          },
+        };
+        try {
+          localStorage.setItem(DOSE_HISTORY_STORAGE_KEY, JSON.stringify(updated));
+        } catch {
+          // Ignore storage error
+        }
+        return updated;
+      });
+
+      const familyId = session ? resolveFamilyId(session.account) : 'unscoped';
+      const deterministicDocId = `${familyId}_${effectiveDate}_${med.id}_${slot}`;
+
+      setDoc(
+        doc(db, 'dose_logs', deterministicDocId),
+        {
+          familyId,
+          medId: med.id,
+          drugName: med.drugName,
+          slot,
+          dateStr: effectiveDate,
+          status,
+          verifiedBy,
+          ...(options?.confidence ? { confidence: options.confidence } : {}),
+          timestamp: nowMs,
+          patientName: session?.account.patientName || 'Patient',
+          caretakerPhone: session?.account.caretakerPhone || '',
+          updatedAt: serverTimestamp(),
+        },
+        { merge: true }
+      ).catch((err) => console.warn('Offline log sync queued:', err.message));
+
+      if (status === 'missed') {
+        triggerCaregiverAlert(med, slot, 'missed');
+      }
+    },
+    [selectedDateKey, session, triggerCaregiverAlert]
+  );
+
+  useEffect(() => {
+    if (!session || session.role !== 'patient') return;
+
+    const checkDueAlarm = () => {
+      const tz = session.account.timezone || DEFAULT_TIMEZONE;
+      const slots = session.account.slotTimes || DEFAULT_SLOT_TIMES;
+      const zonedNow = getZonedNowParts(tz);
+      const logsForToday = doseHistory[zonedNow.dateKey] || {};
+
+      for (const slot of ['morning', 'afternoon', 'night'] as TimeSlot[]) {
+        if (!isDoseDue(slot, slots, tz)) continue;
+        const alarmKey = `${zonedNow.dateKey}_${slot}`;
+        if (dismissedAlarmKeys[alarmKey]) continue;
+
+        const dueUnrecorded = medications.filter(
+          (m) => m.slots.includes(slot) && !logsForToday[`${m.id}_${slot}`]
+        );
+        if (dueUnrecorded.length > 0) {
+          setAlarmSlot(slot);
+          return;
+        }
+      }
     };
 
-    setDoseHistory((prev) => {
-      const updated: DoseHistoryByDate = {
-        ...prev,
-        [targetDate]: {
-          ...(prev[targetDate] || {}),
-          [entryKey]: record,
-        },
-      };
-      try {
-        localStorage.setItem(DOSE_HISTORY_STORAGE_KEY, JSON.stringify(updated));
-      } catch {
-        // Ignore storage error
-      }
-      return updated;
-    });
-
-    addDoc(collection(db, 'dose_logs'), {
-      medId: med.id,
-      drugName: med.drugName,
-      slot,
-      dateStr: targetDate,
-      status,
-      patientName: session?.account.patientName || 'Patient',
-      caretakerPhone: session?.account.caretakerPhone || '',
-      createdAt: serverTimestamp(),
-    }).catch((err) => console.warn('Offline log sync queued:', err.message));
-  };
+    checkDueAlarm();
+    const timer = setInterval(checkDueAlarm, 30000);
+    return () => clearInterval(timer);
+  }, [session, medications, doseHistory, dismissedAlarmKeys]);
 
   const openVerifier = async (med: MedicationItem) => {
+    const online = typeof navigator === 'undefined' ? true : navigator.onLine;
     setVerifyingMed(med);
+    setVerifyMode(online ? 'strip' : 'color');
     setVerifyStatus('scanning');
+    setVerifyFeedback(null);
+    setStripFailures(0);
+    setOfflineColorFallback(!online);
+    setCameraError(null);
     speakPrompt(med, activeSlot);
 
     try {
@@ -794,38 +1368,111 @@ export default function PillLensApp() {
         videoRef.current.srcObject = stream;
       }
     } catch {
-      setScanError('Camera blocked. Allow webcam permissions or open via HTTPS.');
+      setCameraError(t.cameraErrorMsg);
     }
   };
 
-  const closeVerifier = () => {
+  const closeVerifier = useCallback(() => {
     if (streamRef.current) {
       streamRef.current.getTracks().forEach((track) => track.stop());
       streamRef.current = null;
     }
     setVerifyingMed(null);
-  };
+    setCameraError(null);
+    setVerifyFeedback(null);
+  }, []);
 
   useEffect(() => {
-    if (!verifyingMed) return;
+    if (!verifyingMed || verifyMode !== 'color') return;
     const interval = setInterval(() => {
       if (!videoRef.current || videoRef.current.readyState < 2) return;
       const { matched } = verifyPillFrame(videoRef.current, verifyingMed.colorCategory);
       if (matched) {
         setVerifyStatus('matched');
         if (navigator.vibrate) navigator.vibrate([120, 60, 200]);
-        recordDoseStatus(verifyingMed, activeSlot, 'taken', selectedDateKey);
+        recordDoseStatus(verifyingMed, activeSlot, 'taken', selectedDateKey, {
+          verifiedBy: offlineColorFallback ? 'color-offline' : 'color',
+        });
         clearInterval(interval);
         setTimeout(() => closeVerifier(), 1300);
       }
     }, 450);
 
     return () => clearInterval(interval);
-  }, [verifyingMed, activeSlot, selectedDateKey]);
+  }, [
+    verifyingMed,
+    verifyMode,
+    activeSlot,
+    selectedDateKey,
+    offlineColorFallback,
+    recordDoseStatus,
+    closeVerifier,
+  ]);
+
+  const handleCheckStrip = async () => {
+    if (!verifyingMed || !videoRef.current || verifyStatus === 'checking_strip') return;
+    setVerifyStatus('checking_strip');
+    setVerifyFeedback(null);
+
+    const otherNames = medications
+      .filter((m) => m.id !== verifyingMed.id)
+      .map((m) => m.drugName);
+
+    const outcome = await captureAndVerifyStrip({
+      video: videoRef.current,
+      expectedMedicine: verifyingMed.drugName,
+      otherMedicines: otherNames,
+    });
+
+    if (!outcome.ok) {
+      if (outcome.offlineOrTimeout) {
+        setOfflineColorFallback(true);
+        setVerifyMode('color');
+        setVerifyStatus('scanning');
+        setVerifyFeedback(t.offlineColorBadge);
+        return;
+      }
+      const nextFails = stripFailures + 1;
+      setStripFailures(nextFails);
+      setVerifyStatus('unreadable');
+      setVerifyFeedback(t.stripUnreadableRetry);
+      return;
+    }
+
+    const { verdict, confidence, readText } = outcome.result;
+
+    if (verdict === 'match' && (confidence === 'high' || confidence === 'medium')) {
+      setVerifyStatus('matched');
+      setVerifyFeedback(readText ? `${t.stripMatched} (${readText})` : t.stripMatched);
+      if (navigator.vibrate) navigator.vibrate([120, 60, 200]);
+      recordDoseStatus(verifyingMed, activeSlot, 'taken', selectedDateKey, {
+        verifiedBy: 'strip',
+        confidence,
+      });
+      setTimeout(() => closeVerifier(), 1300);
+      return;
+    }
+
+    if (verdict === 'mismatch') {
+      setVerifyStatus('mismatch');
+      setVerifyFeedback(
+        readText ? `${t.stripMismatchWarning} (${readText})` : t.stripMismatchWarning
+      );
+      if (navigator.vibrate) navigator.vibrate([250, 100, 250]);
+      speakWarningText(t.stripMismatchWarning);
+      triggerCaregiverAlert(verifyingMed, activeSlot, 'mismatch', readText || undefined);
+      return;
+    }
+
+    const nextFails = stripFailures + 1;
+    setStripFailures(nextFails);
+    setVerifyStatus('unreadable');
+    setVerifyFeedback(t.stripUnreadableRetry);
+  };
 
   const handleRxUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
-    if (!file) return;
+    if (!file || !session) return;
     setUploading(true);
     setScanError(null);
 
@@ -840,11 +1487,13 @@ export default function PillLensApp() {
       const data = JSON.parse(rawBody);
       if (!res.ok) throw new Error(data.error || 'Failed to scan prescription');
 
+      const familyId = resolveFamilyId(session.account);
       for (const med of data.medications || []) {
         await addDoc(collection(db, 'medications'), {
           ...med,
-          patientName: session?.account.patientName || 'Patient',
-          caretakerPhone: session?.account.caretakerPhone || '',
+          familyId,
+          patientName: session.account.patientName || 'Patient',
+          caretakerPhone: session.account.caretakerPhone || '',
           createdAt: serverTimestamp(),
         });
       }
@@ -858,6 +1507,7 @@ export default function PillLensApp() {
 
   const handleManualAdd = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (!session) return;
     setManualError(null);
 
     if (!manualName.trim()) {
@@ -869,9 +1519,11 @@ export default function PillLensApp() {
       return;
     }
 
+    const familyId = resolveFamilyId(session.account);
     const colorObj = PILL_COLORS.find((c) => c.category === manualColor) || PILL_COLORS[1];
     const perDoseCount = Math.max(1, Number(manualCount) || 1);
     const newMedData = {
+      familyId,
       drugName: manualName.trim(),
       dosageCount: perDoseCount,
       slots: manualSlots,
@@ -891,8 +1543,8 @@ export default function PillLensApp() {
     try {
       await addDoc(collection(db, 'medications'), {
         ...newMedData,
-        patientName: session?.account.patientName || 'Patient',
-        caretakerPhone: session?.account.caretakerPhone || '',
+        patientName: session.account.patientName || 'Patient',
+        caretakerPhone: session.account.caretakerPhone || '',
         createdAt: serverTimestamp(),
       });
       setManualName('');
@@ -923,7 +1575,6 @@ export default function PillLensApp() {
     );
   };
 
-  const slotMeds = medications.filter((m) => m.slots.includes(activeSlot));
   const selectedDayLogs = doseHistory[selectedDateKey] || {};
   const todayLogs = doseHistory[todayKey] || {};
 
@@ -963,10 +1614,10 @@ export default function PillLensApp() {
     if (med.shape === 'capsule') {
       return (
         <div
-          className="h-10 w-22 rounded-full border-2 border-neutral-900 flex overflow-hidden"
+          className="flex h-10 w-22 overflow-hidden rounded-full border-2 border-neutral-900"
           style={{ backgroundColor: med.colorHex }}
         >
-          <div className="h-full w-1/2 bg-white/50 border-r-2 border-neutral-900" />
+          <div className="h-full w-1/2 border-r-2 border-neutral-900 bg-white/50" />
         </div>
       );
     }
@@ -980,7 +1631,7 @@ export default function PillLensApp() {
     }
     return (
       <div
-        className="h-14 w-14 rounded-full border-2 border-neutral-900 flex items-center justify-center"
+        className="flex h-14 w-14 items-center justify-center rounded-full border-2 border-neutral-900"
         style={{ backgroundColor: med.colorHex }}
       >
         <div className="h-0.5 w-9 bg-neutral-900/30" />
@@ -995,7 +1646,6 @@ export default function PillLensApp() {
     { code: 'te-IN' as SupportedLang, native: 'తెలుగు', sub: 'Telugu' },
   ];
 
-  // Reusable Right-Side Adherence Calendar Component (Shared across both portals)
   const renderAdherenceCalendar = () => (
     <div className="flex flex-col gap-5">
       <div className="rounded-2xl border-2 border-neutral-900 bg-white p-5 shadow-[4px_4px_0px_0px_#111827]">
@@ -1142,7 +1792,6 @@ export default function PillLensApp() {
     return (
       <main className="flex min-h-screen w-full items-center justify-center bg-[#FAF9F6] px-4 py-10 text-neutral-900">
         <div className="w-full max-w-2xl rounded-3xl border-2 border-neutral-900 bg-white p-7 shadow-[6px_6px_0px_0px_#111827] sm:p-10">
-          {/* Top Brand + Language Switcher */}
           <div className="mb-6 flex flex-wrap items-center justify-between gap-3">
             <span className="inline-flex items-center gap-2 rounded-lg bg-neutral-900 px-3 py-1 font-mono text-xs font-bold uppercase tracking-wider text-white">
               <Lock className="h-3.5 w-3.5 text-amber-400" /> PillLens
@@ -1169,7 +1818,6 @@ export default function PillLensApp() {
           <h1 className="text-3xl font-black tracking-tight text-neutral-950">{t.portalTitle}</h1>
           <p className="mt-1 text-sm text-neutral-600">{t.portalSubtitle}</p>
 
-          {/* Portal Role Selector: Patient Portal vs Caregiver Portal */}
           <div className="mt-6 grid grid-cols-2 gap-3">
             <button
               type="button"
@@ -1198,7 +1846,6 @@ export default function PillLensApp() {
             </button>
           </div>
 
-          {/* Auth Mode Tabs: Sign In vs New Setup */}
           <div className="mt-5 flex border-b-2 border-neutral-200">
             <button
               type="button"
@@ -1231,7 +1878,6 @@ export default function PillLensApp() {
           </div>
 
           {authMode === 'signin' ? (
-            /* ==================== SIGN IN TO SELECTED PORTAL ==================== */
             <form onSubmit={handleSignInSubmit} className="mt-6 space-y-5">
               <div>
                 <label className="mb-1.5 flex items-center gap-2 text-xs font-bold uppercase tracking-wider text-neutral-700">
@@ -1295,7 +1941,6 @@ export default function PillLensApp() {
               </button>
             </form>
           ) : (
-            /* ==================== REGISTER / NEW FAMILY SETUP ==================== */
             <form onSubmit={handleRegisterSubmit} className="mt-6 space-y-4">
               <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
                 <div className="sm:col-span-2">
@@ -1327,7 +1972,6 @@ export default function PillLensApp() {
                 </div>
               </div>
 
-              {/* Patient Phone + Patient Password */}
               <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
                 <div>
                   <label className="mb-1 flex items-center gap-2 text-xs font-bold uppercase tracking-wider text-neutral-700">
@@ -1356,7 +2000,6 @@ export default function PillLensApp() {
                 </div>
               </div>
 
-              {/* Caretaker Phone + Caregiver Password */}
               <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
                 <div>
                   <label className="mb-1 flex items-center gap-2 text-xs font-bold uppercase tracking-wider text-neutral-700">
@@ -1446,13 +2089,36 @@ export default function PillLensApp() {
 
   /* ==================== AUTHENTICATED PORTAL WORKSPACE ==================== */
   const { role, account } = session;
+  const effectiveSlotTimes = account.slotTimes || DEFAULT_SLOT_TIMES;
+  const effectiveGrace =
+    graceOverride !== null ? graceOverride : account.graceMinutes ?? DEFAULT_GRACE_MINUTES;
+  const genericsMap = account.safetyReport?.genericsByDrug || {};
 
   return (
     <main className="flex min-h-screen w-full flex-col bg-[#FAF9F6] text-neutral-900 selection:bg-[#EA580C] selection:text-white">
+      {/* Foreground Push Notification Banner */}
+      {pushBanner && (
+        <div className="w-full border-b-2 border-neutral-900 bg-amber-400 px-4 py-2.5 text-neutral-950 sm:px-8">
+          <div className="flex items-center justify-between gap-3">
+            <div className="flex items-center gap-2 text-xs font-black sm:text-sm">
+              <Bell className="h-4 w-4 shrink-0" />
+              <span>
+                {pushBanner.title}: {pushBanner.body}
+              </span>
+            </div>
+            <button
+              onClick={() => setPushBanner(null)}
+              className="rounded-lg bg-neutral-900 px-2.5 py-1 text-xs font-black text-white"
+            >
+              {t.dismiss}
+            </button>
+          </div>
+        </div>
+      )}
+
       {/* FULL-WIDTH TOP NAVIGATION BAR */}
       <header className="sticky top-0 z-30 w-full border-b-2 border-neutral-900 bg-white px-4 py-3.5 sm:px-8">
         <div className="flex w-full flex-wrap items-center justify-between gap-4">
-          {/* Left: Active Portal Badge + Patient Details */}
           <div className="flex flex-wrap items-center gap-3">
             <div
               className={`flex items-center gap-2 rounded-xl border-2 border-neutral-900 px-4 py-2 text-sm font-black text-white ${
@@ -1479,11 +2145,32 @@ export default function PillLensApp() {
             </div>
           </div>
 
-          {/* Right: Call Caretaker + Language Switcher + Logout */}
-          <div className="flex flex-wrap items-center gap-3">
+          <div className="flex flex-wrap items-center gap-2.5">
+            <button
+              onClick={handleEnablePush}
+              disabled={pushPerm === 'unsupported'}
+              className={`flex items-center gap-1.5 rounded-xl border-2 px-3.5 py-2 text-xs font-black transition ${
+                pushPerm === 'granted'
+                  ? 'border-[#059669] bg-emerald-50 text-[#059669]'
+                  : pushPerm === 'denied'
+                  ? 'border-[#DC2626] bg-red-50 text-[#DC2626]'
+                  : 'border-neutral-900 bg-amber-400 text-neutral-950 hover:bg-amber-300'
+              }`}
+            >
+              <Bell className="h-3.5 w-3.5" />
+              <span>{role === 'patient' ? t.turnOnReminders : t.turnOnAlerts}</span>
+              <span className="rounded bg-neutral-900 px-1.5 py-0.5 text-[10px] text-white">
+                {pushPerm === 'granted'
+                  ? t.pushOn
+                  : pushPerm === 'denied'
+                  ? t.pushBlocked
+                  : t.pushOff}
+              </span>
+            </button>
+
             <a
               href={`tel:${account.caretakerPhone}`}
-              className="flex items-center gap-2 rounded-xl border-2 border-neutral-900 bg-emerald-50 px-4 py-2 text-xs font-black text-[#059669] transition hover:bg-[#059669] hover:text-white"
+              className="flex items-center gap-2 rounded-xl border-2 border-neutral-900 bg-emerald-50 px-3.5 py-2 text-xs font-black text-[#059669] transition hover:bg-[#059669] hover:text-white"
             >
               <PhoneCall className="h-4 w-4" />
               <span>{t.callCaretaker}</span>
@@ -1528,22 +2215,25 @@ export default function PillLensApp() {
                   {
                     id: 'morning' as TimeSlot,
                     label: t.morning,
+                    timeStr: getScheduledTimeLabel('morning', effectiveSlotTimes),
                     Icon: Sunrise,
                     activeStyle: 'bg-amber-400 text-neutral-950 border-neutral-900',
                   },
                   {
                     id: 'afternoon' as TimeSlot,
                     label: t.afternoon,
+                    timeStr: getScheduledTimeLabel('afternoon', effectiveSlotTimes),
                     Icon: Sun,
                     activeStyle: 'bg-[#EA580C] text-white border-neutral-900',
                   },
                   {
                     id: 'night' as TimeSlot,
                     label: t.night,
+                    timeStr: getScheduledTimeLabel('night', effectiveSlotTimes),
                     Icon: Moon,
                     activeStyle: 'bg-neutral-900 text-white border-neutral-900',
                   },
-                ].map(({ id, label, Icon, activeStyle }) => {
+                ].map(({ id, label, timeStr, Icon, activeStyle }) => {
                   const isSelected = activeSlot === id;
                   return (
                     <button
@@ -1552,14 +2242,17 @@ export default function PillLensApp() {
                         setActiveSlot(id);
                         if (navigator.vibrate) navigator.vibrate(40);
                       }}
-                      className={`flex flex-col items-center justify-center gap-2 rounded-2xl border-2 py-5 transition lg:flex-row lg:justify-start lg:gap-4 lg:px-5 lg:py-6 ${
+                      className={`flex flex-col items-center justify-center gap-1.5 rounded-2xl border-2 py-5 transition lg:flex-row lg:justify-between lg:px-5 lg:py-5 ${
                         isSelected
                           ? `${activeStyle} shadow-[4px_4px_0px_0px_#111827]`
                           : 'border-neutral-300 bg-white text-neutral-600 hover:border-neutral-900 hover:text-neutral-950'
                       }`}
                     >
-                      <Icon className="h-7 w-7 shrink-0" />
-                      <span className="text-base font-black lg:text-lg">{label}</span>
+                      <div className="flex flex-col items-center gap-2 lg:flex-row lg:gap-3.5">
+                        <Icon className="h-7 w-7 shrink-0" />
+                        <span className="text-base font-black lg:text-lg">{label}</span>
+                      </div>
+                      <span className="text-xs font-bold opacity-80">{timeStr}</span>
                     </button>
                   );
                 })}
@@ -1621,7 +2314,7 @@ export default function PillLensApp() {
                   {getSlotLabel(activeSlot)} ({slotMeds.length})
                 </h2>
                 <button
-                  onClick={speakAllForSlot}
+                  onClick={() => speakAllForSlot(activeSlot)}
                   className="flex items-center gap-2 rounded-xl border-2 border-neutral-900 bg-amber-400 px-3.5 py-2 text-xs font-black text-neutral-950 transition hover:bg-amber-300"
                 >
                   <Volume2 className="h-4 w-4" />
@@ -1709,7 +2402,11 @@ export default function PillLensApp() {
 
                     <div className="grid grid-cols-2 gap-2.5">
                       <button
-                        onClick={() => recordDoseStatus(med, activeSlot, 'taken', selectedDateKey)}
+                        onClick={() =>
+                          recordDoseStatus(med, activeSlot, 'taken', selectedDateKey, {
+                            verifiedBy: 'manual',
+                          })
+                        }
                         className={`flex h-11 items-center justify-center gap-1.5 rounded-xl border-2 text-xs font-black transition ${
                           isTaken
                             ? 'border-[#059669] bg-[#059669] text-white'
@@ -1721,7 +2418,11 @@ export default function PillLensApp() {
                       </button>
 
                       <button
-                        onClick={() => recordDoseStatus(med, activeSlot, 'missed', selectedDateKey)}
+                        onClick={() =>
+                          recordDoseStatus(med, activeSlot, 'missed', selectedDateKey, {
+                            verifiedBy: 'manual',
+                          })
+                        }
                         className={`flex h-11 items-center justify-center gap-1.5 rounded-xl border-2 text-xs font-black transition ${
                           isMissed
                             ? 'border-[#DC2626] bg-[#DC2626] text-white'
@@ -1743,7 +2444,7 @@ export default function PillLensApp() {
         ) : (
           /* ==================== CAREGIVER PORTAL ==================== */
           <div className="grid w-full grid-cols-1 gap-6 lg:grid-cols-12">
-            {/* Left Column (4 cols): Upload Prescription Picture + Manual Add Form */}
+            {/* Left Column (4 cols): Upload Prescription Picture + Manual Add + Dose Times */}
             <div className="flex flex-col gap-6 lg:col-span-4">
               {/* 1. Add Prescription Through Picture */}
               <div className="rounded-2xl border-2 border-neutral-900 bg-white p-6 shadow-[4px_4px_0px_0px_#111827]">
@@ -1751,7 +2452,7 @@ export default function PillLensApp() {
                   AI Vision OCR
                 </span>
                 <h2 className="mt-2 text-lg font-black text-neutral-950">{t.scanTitle}</h2>
-                <label className="mt-3 flex h-40 w-full cursor-pointer flex-col items-center justify-center rounded-xl border-2 border-dashed border-neutral-400 bg-[#FAF9F6] p-4 text-center transition hover:border-neutral-900">
+                <label className="mt-3 flex h-36 w-full cursor-pointer flex-col items-center justify-center rounded-xl border-2 border-dashed border-neutral-400 bg-[#FAF9F6] p-4 text-center transition hover:border-neutral-900">
                   {uploading ? (
                     <Loader2 className="h-9 w-9 animate-spin text-[#EA580C]" />
                   ) : (
@@ -1934,11 +2635,92 @@ export default function PillLensApp() {
                   </button>
                 </div>
               </form>
+
+              {/* 3. Dose Times Card */}
+              <form
+                onSubmit={handleSaveDoseTimes}
+                className="rounded-2xl border-2 border-neutral-900 bg-white p-6"
+              >
+                <div className="mb-3 flex items-center justify-between">
+                  <h2 className="flex items-center gap-2 text-base font-black text-neutral-950">
+                    <Clock className="h-4 w-4 text-[#EA580C]" />
+                    {t.doseTimesTitle}
+                  </h2>
+                  {timesSavedBadge && (
+                    <span className="rounded bg-emerald-100 px-2 py-0.5 text-xs font-black text-[#059669]">
+                      ✓
+                    </span>
+                  )}
+                </div>
+
+                <div className="grid grid-cols-3 gap-2.5">
+                  <div>
+                    <label className="mb-1 block text-[11px] font-bold text-neutral-600">
+                      {t.morning}
+                    </label>
+                    <input
+                      type="time"
+                      value={slotTimesInput.morning}
+                      onChange={(e) =>
+                        setSlotTimesInput((p) => ({ ...p, morning: e.target.value }))
+                      }
+                      className="w-full rounded-xl border-2 border-neutral-300 bg-[#FAF9F6] px-2.5 py-2 text-xs font-bold"
+                    />
+                  </div>
+                  <div>
+                    <label className="mb-1 block text-[11px] font-bold text-neutral-600">
+                      {t.afternoon}
+                    </label>
+                    <input
+                      type="time"
+                      value={slotTimesInput.afternoon}
+                      onChange={(e) =>
+                        setSlotTimesInput((p) => ({ ...p, afternoon: e.target.value }))
+                      }
+                      className="w-full rounded-xl border-2 border-neutral-300 bg-[#FAF9F6] px-2.5 py-2 text-xs font-bold"
+                    />
+                  </div>
+                  <div>
+                    <label className="mb-1 block text-[11px] font-bold text-neutral-600">
+                      {t.night}
+                    </label>
+                    <input
+                      type="time"
+                      value={slotTimesInput.night}
+                      onChange={(e) =>
+                        setSlotTimesInput((p) => ({ ...p, night: e.target.value }))
+                      }
+                      className="w-full rounded-xl border-2 border-neutral-300 bg-[#FAF9F6] px-2.5 py-2 text-xs font-bold"
+                    />
+                  </div>
+                </div>
+
+                <div className="mt-3">
+                  <label className="mb-1 block text-xs font-bold text-neutral-700">
+                    {t.graceMinutesLabel}
+                  </label>
+                  <input
+                    type="number"
+                    min={1}
+                    max={180}
+                    value={graceInput}
+                    onChange={(e) => setGraceInput(Number(e.target.value))}
+                    className="w-full rounded-xl border-2 border-neutral-300 bg-[#FAF9F6] px-3 py-2 text-xs font-bold"
+                  />
+                </div>
+
+                <button
+                  type="submit"
+                  disabled={savingTimes}
+                  className="mt-4 w-full rounded-xl border-2 border-neutral-900 bg-neutral-900 py-2.5 text-xs font-black text-white hover:bg-neutral-800"
+                >
+                  {t.saveTimesBtn}
+                </button>
+              </form>
             </div>
 
-            {/* Center Column (4 cols): Patient Profile Details + Missed Today + Active Medicines */}
+            {/* Center Column (4 cols): Patient Profile + Safety Checks + Missed Today + Active Medicines */}
             <div className="flex flex-col gap-6 lg:col-span-4">
-              {/* Linked Patient & Caretaker Details Card */}
               <div className="rounded-2xl border-2 border-neutral-900 bg-white p-5">
                 <h2 className="text-xs font-black uppercase tracking-wider text-neutral-500">
                   {t.patientDetailsTitle}
@@ -1957,7 +2739,18 @@ export default function PillLensApp() {
                 </div>
               </div>
 
-              {/* Missed Today Alert Box */}
+              <SafetyCard
+                report={account.safetyReport}
+                loading={safetyLoading}
+                unavailable={safetyUnavailable}
+                labels={{
+                  title: t.safetyTitle,
+                  noConcerns: t.safetyNoConcerns,
+                  unavailable: t.safetyUnavailable,
+                  disclaimer: t.safetyDisclaimer,
+                }}
+              />
+
               <div className="rounded-2xl border-2 border-neutral-900 bg-white p-5">
                 <div className="mb-3 flex items-center justify-between">
                   <h2 className="flex items-center gap-2 text-sm font-black text-neutral-950">
@@ -1988,42 +2781,47 @@ export default function PillLensApp() {
                 )}
               </div>
 
-              {/* Active Medicines List */}
               <div className="rounded-2xl border-2 border-neutral-900 bg-white p-5">
                 <h2 className="mb-3 text-base font-black text-neutral-950">
                   {t.activeRegimen} ({medications.length})
                 </h2>
 
                 <div className="space-y-2.5">
-                  {medications.map((m) => (
-                    <div
-                      key={m.id}
-                      className="flex items-center justify-between rounded-xl border border-neutral-300 bg-[#FAF9F6] p-3.5"
-                    >
-                      <div>
-                        <p className="text-sm font-black text-neutral-950">{m.drugName}</p>
-                        <p className="mt-0.5 text-xs font-medium text-neutral-600">
-                          {m.dosageCount} / period · {m.slots.map(getSlotLabel).join(', ')}
-                        </p>
-                        <span className="mt-1 inline-block rounded bg-amber-100 px-2 py-0.5 text-[11px] font-bold text-amber-900">
-                          {m.afterFood ? t.afterFood : t.beforeFood}
-                        </span>
+                  {medications.map((m) => {
+                    const generic = genericsMap[m.drugName] || m.genericName;
+                    return (
+                      <div
+                        key={m.id}
+                        className="flex items-center justify-between rounded-xl border border-neutral-300 bg-[#FAF9F6] p-3.5"
+                      >
+                        <div>
+                          <p className="text-sm font-black text-neutral-950">{m.drugName}</p>
+                          {generic && (
+                            <p className="text-[11px] font-bold text-neutral-500">{generic}</p>
+                          )}
+                          <p className="mt-0.5 text-xs font-medium text-neutral-600">
+                            {m.dosageCount} / period · {m.slots.map(getSlotLabel).join(', ')}
+                          </p>
+                          <span className="mt-1 inline-block rounded bg-amber-100 px-2 py-0.5 text-[11px] font-bold text-amber-900">
+                            {m.afterFood ? t.afterFood : t.beforeFood}
+                          </span>
+                        </div>
+                        <div className="flex items-center gap-2">
+                          <span
+                            className="h-7 w-7 shrink-0 rounded-full border-2 border-neutral-900"
+                            style={{ backgroundColor: m.colorHex }}
+                          />
+                          <button
+                            onClick={() => handleDeleteMed(m.id)}
+                            aria-label="Delete Medicine"
+                            className="rounded-lg border border-neutral-300 p-1.5 text-neutral-500 transition hover:border-red-600 hover:bg-red-50 hover:text-red-600"
+                          >
+                            <Trash2 className="h-4 w-4" />
+                          </button>
+                        </div>
                       </div>
-                      <div className="flex items-center gap-2">
-                        <span
-                          className="h-7 w-7 shrink-0 rounded-full border-2 border-neutral-900"
-                          style={{ backgroundColor: m.colorHex }}
-                        />
-                        <button
-                          onClick={() => handleDeleteMed(m.id)}
-                          aria-label="Delete Medicine"
-                          className="rounded-lg border border-neutral-300 p-1.5 text-neutral-500 transition hover:border-red-600 hover:bg-red-50 hover:text-red-600"
-                        >
-                          <Trash2 className="h-4 w-4" />
-                        </button>
-                      </div>
-                    </div>
-                  ))}
+                    );
+                  })}
                 </div>
               </div>
             </div>
@@ -2032,12 +2830,90 @@ export default function PillLensApp() {
             <aside className="lg:col-span-4">{renderAdherenceCalendar()}</aside>
           </div>
         )}
+
+        {/* Demo Mode Panel (?demo=1) */}
+        {isDemoUrl && (
+          <DemoTools
+            role={role}
+            medications={medications}
+            graceOverride={graceOverride}
+            savedGrace={account.graceMinutes ?? DEFAULT_GRACE_MINUTES}
+            onTriggerAlarm={(slot) => setAlarmSlot(slot)}
+            onSendTestPush={async () => {
+              const firstMed = medications[0] || DEMO_MEDS[0];
+              const res = await fetch('/api/notify-caregiver', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({
+                  familyId: resolveFamilyId(account),
+                  medId: `${firstMed.id}_test_${Date.now()}`,
+                  drugName: firstMed.drugName,
+                  slot: activeSlot,
+                  eventType: 'missed',
+                }),
+              });
+              const data = await res.json().catch(() => ({}));
+              return res.ok
+                ? `Test push dispatched (sent: ${data.sent ?? 0}).`
+                : `Push error: ${data.error || res.status}`;
+            }}
+            onSimulateMissed={(med, slot) => {
+              recordDoseStatus(med, slot, 'missed', todayKey, { verifiedBy: 'manual' });
+            }}
+            onToggleGrace={() => {
+              setGraceOverride((prev) => (prev === null ? 1 : null));
+            }}
+            onResetToday={() => {
+              setDoseHistory((prev) => {
+                const updated = { ...prev };
+                delete updated[todayKey];
+                localStorage.setItem(DOSE_HISTORY_STORAGE_KEY, JSON.stringify(updated));
+                return updated;
+              });
+              setDismissedAlarmKeys({});
+            }}
+          />
+        )}
       </div>
 
-      {/* ==================== LIVE PILL VERIFICATION MODAL ==================== */}
+      {/* ==================== FULL-SCREEN VOICE ALARM OVERLAY ==================== */}
+      {alarmSlot && (
+        <AlarmOverlay
+          slot={alarmSlot}
+          slotLabel={getSlotLabel(alarmSlot)}
+          scheduledTime={getScheduledTimeLabel(alarmSlot, effectiveSlotTimes)}
+          medications={medications.filter((m) => m.slots.includes(alarmSlot))}
+          labels={{
+            alarmTitle: t.alarmTitle,
+            tapToHear: t.tapToHear,
+            listen: t.listen,
+            markTaken: t.markTaken,
+            markMissed: t.markMissed,
+            dismiss: t.dismiss,
+          }}
+          onSpeakAll={() => speakAllForSlot(alarmSlot)}
+          onMarkTaken={(med) => {
+            recordDoseStatus(med, alarmSlot, 'taken', todayKey, { verifiedBy: 'manual' });
+            setAlarmSlot(null);
+          }}
+          onMarkMissed={(med) => {
+            recordDoseStatus(med, alarmSlot, 'missed', todayKey, { verifiedBy: 'manual' });
+            setAlarmSlot(null);
+          }}
+          onDismiss={() => {
+            setDismissedAlarmKeys((prev) => ({
+              ...prev,
+              [`${todayKey}_${alarmSlot}`]: true,
+            }));
+            setAlarmSlot(null);
+          }}
+        />
+      )}
+
+      {/* ==================== STRIP + COLOR VERIFICATION MODAL ==================== */}
       {verifyingMed && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-neutral-950/85 p-6">
-          <div className="flex w-full max-w-md flex-col items-center gap-6 rounded-3xl border-2 border-neutral-900 bg-white p-7 text-neutral-900 shadow-2xl">
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-neutral-950/85 p-4 sm:p-6">
+          <div className="flex w-full max-w-md flex-col items-center gap-4 rounded-3xl border-2 border-neutral-900 bg-white p-6 text-neutral-900 shadow-2xl">
             <div className="flex w-full items-center justify-between">
               <div className="flex items-center gap-3">
                 {renderPillGraphic(verifyingMed)}
@@ -2045,9 +2921,7 @@ export default function PillLensApp() {
                   <p className="text-xs font-bold uppercase text-neutral-500">
                     {getSlotLabel(activeSlot)}
                   </p>
-                  <p className="text-base font-black text-neutral-950">
-                    {verifyingMed.dosageCount} {verifyingMed.shape}
-                  </p>
+                  <p className="text-base font-black text-neutral-950">{verifyingMed.drugName}</p>
                 </div>
               </div>
               <button
@@ -2059,42 +2933,161 @@ export default function PillLensApp() {
               </button>
             </div>
 
-            <div className="relative h-64 w-64 overflow-hidden rounded-full border-4 border-neutral-900">
-              <video
-                ref={videoRef}
-                autoPlay
-                playsInline
-                muted
-                className="h-full w-full object-cover"
-              />
-              <div
-                className={`absolute inset-10 rounded-full border-4 border-dashed transition-colors ${
-                  verifyStatus === 'matched'
-                    ? 'border-[#059669] bg-emerald-500/20'
-                    : 'border-[#EA580C]'
+            <div className="grid w-full grid-cols-2 gap-2 rounded-xl bg-neutral-100 p-1">
+              <button
+                type="button"
+                onClick={() => {
+                  setVerifyMode('strip');
+                  setOfflineColorFallback(false);
+                  setVerifyStatus('scanning');
+                  setVerifyFeedback(null);
+                }}
+                className={`flex items-center justify-center gap-1.5 rounded-lg py-2 text-xs font-black transition ${
+                  verifyMode === 'strip'
+                    ? 'bg-neutral-900 text-white'
+                    : 'text-neutral-700 hover:bg-neutral-200'
                 }`}
-              />
+              >
+                <FileCheck2 className="h-3.5 w-3.5" />
+                <span>{t.checkStripMode}</span>
+              </button>
+
+              <button
+                type="button"
+                onClick={() => {
+                  setVerifyMode('color');
+                  setVerifyStatus('scanning');
+                  setVerifyFeedback(null);
+                }}
+                className={`flex items-center justify-center gap-1.5 rounded-lg py-2 text-xs font-black transition ${
+                  verifyMode === 'color'
+                    ? 'bg-[#EA580C] text-white'
+                    : 'text-neutral-700 hover:bg-neutral-200'
+                }`}
+              >
+                <Camera className="h-3.5 w-3.5" />
+                <span>{t.colorOnlyMode}</span>
+              </button>
             </div>
 
-            <div
-              className={`flex h-16 w-full items-center justify-center gap-2 rounded-2xl border-2 font-black ${
-                verifyStatus === 'matched'
-                  ? 'border-[#059669] bg-[#059669] text-white'
-                  : 'border-neutral-900 bg-amber-400 text-neutral-950'
-              }`}
-            >
-              {verifyStatus === 'matched' ? (
-                <>
-                  <CheckCircle2 className="h-6 w-6" />
-                  <span>{t.pillMatched}</span>
-                </>
-              ) : (
-                <>
-                  <Camera className="h-6 w-6" />
-                  <span>{t.holdPill}</span>
-                </>
-              )}
-            </div>
+            {offlineColorFallback && (
+              <div className="flex w-full items-center justify-center gap-1.5 rounded-xl border border-amber-400 bg-amber-50 px-3 py-1.5 text-xs font-black text-amber-900">
+                <WifiOff className="h-3.5 w-3.5" />
+                <span>{t.offlineColorBadge}</span>
+              </div>
+            )}
+
+            {cameraError ? (
+              <div className="w-full rounded-2xl border-2 border-[#DC2626] bg-red-50 p-4 text-center text-sm font-bold text-[#DC2626]">
+                {cameraError}
+              </div>
+            ) : (
+              <div
+                className={`relative overflow-hidden border-4 border-neutral-900 ${
+                  verifyMode === 'strip'
+                    ? 'h-56 w-full rounded-2xl'
+                    : 'h-64 w-64 rounded-full'
+                }`}
+              >
+                <video
+                  ref={videoRef}
+                  autoPlay
+                  playsInline
+                  muted
+                  className="h-full w-full object-cover"
+                />
+                {verifyMode === 'color' && (
+                  <div
+                    className={`absolute inset-10 rounded-full border-4 border-dashed transition-colors ${
+                      verifyStatus === 'matched'
+                        ? 'border-[#059669] bg-emerald-500/20'
+                        : 'border-[#EA580C]'
+                    }`}
+                  />
+                )}
+              </div>
+            )}
+
+            {verifyMode === 'strip' && !cameraError && (
+              <button
+                type="button"
+                onClick={handleCheckStrip}
+                disabled={verifyStatus === 'checking_strip' || verifyStatus === 'matched'}
+                className="flex h-14 w-full items-center justify-center gap-2 rounded-2xl border-2 border-neutral-900 bg-[#EA580C] text-base font-black text-white transition hover:bg-[#C2410C] disabled:opacity-60"
+              >
+                {verifyStatus === 'checking_strip' ? (
+                  <>
+                    <Loader2 className="h-5 w-5 animate-spin" />
+                    <span>{t.checkingStrip}</span>
+                  </>
+                ) : (
+                  <>
+                    <FileCheck2 className="h-5 w-5" />
+                    <span>{t.checkStripBtn}</span>
+                  </>
+                )}
+              </button>
+            )}
+
+            {verifyFeedback && (
+              <div
+                className={`w-full rounded-2xl border-2 p-3 text-center text-xs font-black ${
+                  verifyStatus === 'matched'
+                    ? 'border-[#059669] bg-emerald-50 text-[#059669]'
+                    : verifyStatus === 'mismatch'
+                    ? 'border-[#DC2626] bg-red-50 text-[#DC2626]'
+                    : 'border-amber-500 bg-amber-50 text-amber-950'
+                }`}
+              >
+                <p>{verifyFeedback}</p>
+
+                {verifyStatus === 'mismatch' && (
+                  <a
+                    href={`tel:${account.caretakerPhone}`}
+                    className="mt-2.5 inline-flex items-center gap-1.5 rounded-xl border-2 border-neutral-900 bg-[#DC2626] px-4 py-2 text-xs font-black text-white"
+                  >
+                    <PhoneCall className="h-3.5 w-3.5" />
+                    <span>{t.callCaretaker}</span>
+                  </a>
+                )}
+
+                {verifyStatus === 'unreadable' && stripFailures >= 2 && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setVerifyMode('color');
+                      setVerifyStatus('scanning');
+                      setVerifyFeedback(null);
+                    }}
+                    className="mt-2.5 block w-full rounded-xl border-2 border-neutral-900 bg-amber-400 py-2 text-xs font-black text-neutral-950"
+                  >
+                    {t.colorOnlyMode}
+                  </button>
+                )}
+              </div>
+            )}
+
+            {verifyMode === 'color' && (
+              <div
+                className={`flex h-14 w-full items-center justify-center gap-2 rounded-2xl border-2 font-black ${
+                  verifyStatus === 'matched'
+                    ? 'border-[#059669] bg-[#059669] text-white'
+                    : 'border-neutral-900 bg-amber-400 text-neutral-950'
+                }`}
+              >
+                {verifyStatus === 'matched' ? (
+                  <>
+                    <CheckCircle2 className="h-6 w-6" />
+                    <span>{t.pillMatched}</span>
+                  </>
+                ) : (
+                  <>
+                    <Camera className="h-6 w-6" />
+                    <span>{t.holdPill}</span>
+                  </>
+                )}
+              </div>
+            )}
           </div>
         </div>
       )}
