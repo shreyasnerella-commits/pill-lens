@@ -1879,11 +1879,41 @@ export default function PillLensApp() {
 
   const handleDeleteMed = async (medId: string) => {
     setMedications((prev) => prev.filter((m) => m.id !== medId));
+
+    // Remove deleted medicine from local doseHistory so missed alerts clear immediately
+    setDoseHistory((prev) => {
+      const cleaned: DoseHistoryByDate = {};
+      for (const [dateStr, entries] of Object.entries(prev)) {
+        const filteredEntries: Record<string, DoseStatusRecord> = {};
+        for (const [entryKey, rec] of Object.entries(entries)) {
+          if (rec.medId !== medId) {
+            filteredEntries[entryKey] = rec;
+          }
+        }
+        cleaned[dateStr] = filteredEntries;
+      }
+      try {
+        localStorage.setItem(DOSE_HISTORY_STORAGE_KEY, JSON.stringify(cleaned));
+      } catch {
+        // Ignore storage errors
+      }
+      return cleaned;
+    });
+
     if (!medId.startsWith('demo-') && !medId.startsWith('local-')) {
       try {
         await deleteDoc(doc(db, 'medications', medId));
       } catch (err) {
         console.warn('Could not delete from Firestore:', err);
+      }
+    }
+
+    // Remove Firestore dose_logs for this medicine so snapshots do not restore stale alerts
+    if (session) {
+      const familyId = resolveFamilyId(session.account);
+      for (const slot of ['morning', 'afternoon', 'night'] as TimeSlot[]) {
+        const logDocId = `${familyId}_${todayKey}_${medId}_${slot}`;
+        await deleteDoc(doc(db, 'dose_logs', logDocId)).catch(() => {});
       }
     }
   };
@@ -1897,8 +1927,14 @@ export default function PillLensApp() {
   const selectedDayLogs = doseHistory[selectedDateKey] || {};
   const todayLogs = doseHistory[todayKey] || {};
 
+  const activeMedIds = new Set(medications.map((m) => m.id));
+
   const missedTodayList = Object.entries(todayLogs)
-    .filter(([, record]) => record.status === 'missed')
+    .filter(([, record]) => {
+      if (record.status !== 'missed') return false;
+      const med = medications.find((m) => m.id === record.medId);
+      return Boolean(med && activeMedIds.has(med.id) && med.slots.includes(record.slot));
+    })
     .map(([key, record]) => ({ key, ...record }));
 
   const selectedDateSchedule = medications.flatMap((med) =>
@@ -2001,7 +2037,9 @@ export default function PillLensApp() {
             const isSelected = cellKey === selectedDateKey;
             const isToday = cellKey === todayKey;
 
-            const dayRecords = Object.values(doseHistory[cellKey] || {});
+            const dayRecords = Object.values(doseHistory[cellKey] || {}).filter((r) =>
+              activeMedIds.has(r.medId)
+            );
             const hasMissed = dayRecords.some((r) => r.status === 'missed');
             const hasTaken = dayRecords.some((r) => r.status === 'taken');
 
