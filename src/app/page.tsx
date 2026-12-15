@@ -1047,7 +1047,7 @@ export default function PillLensApp() {
     return () => unsub();
   }, [session]);
 
-  // Realtime sync of family account settings + incoming Caregiver->Patient alerts (queries by userPhone so ID mismatch can never block it)
+  // Realtime sync of family account settings + incoming Caregiver->Patient alerts
   useEffect(() => {
     if (!session) return;
     const cleanPatientPhone = normalizePhone(session.account.userPhone);
@@ -1217,6 +1217,21 @@ export default function PillLensApp() {
         },
         { merge: true }
       ).catch(() => null);
+
+      for (const demo of DEMO_MEDS) {
+        const { id: demoId, ...demoFields } = demo;
+        await setDoc(
+          doc(db, 'medications', `${deterministicId}_${demoId}`),
+          {
+            ...demoFields,
+            familyId: deterministicId,
+            patientName: newAccount.patientName,
+            caretakerPhone: newAccount.caretakerPhone,
+            createdAt: serverTimestamp(),
+          },
+          { merge: true }
+        ).catch(() => null);
+      }
 
       const newSession: ActiveSession = { role: portalRole, account: newAccount };
       localStorage.setItem(ACCOUNT_STORAGE_KEY, JSON.stringify(newAccount));
@@ -1752,6 +1767,24 @@ export default function PillLensApp() {
     setVerifyFeedback(t.stripUnreadableRetry);
   };
 
+  const persistUnstoredStarterMeds = async (familyId: string) => {
+    const unstoredDemos = medications.filter((m) => m.id.startsWith('demo-'));
+    for (const demo of unstoredDemos) {
+      const { id: demoId, ...demoFields } = demo;
+      await setDoc(
+        doc(db, 'medications', `${familyId}_${demoId}`),
+        {
+          ...demoFields,
+          familyId,
+          patientName: session?.account.patientName || 'Patient',
+          caretakerPhone: session?.account.caretakerPhone || '',
+          createdAt: serverTimestamp(),
+        },
+        { merge: true }
+      ).catch(() => {});
+    }
+  };
+
   const handleRxUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     if (!file || !session) return;
@@ -1770,6 +1803,8 @@ export default function PillLensApp() {
       if (!res.ok) throw new Error(data.error || 'Failed to scan prescription');
 
       const familyId = resolveFamilyId(session.account);
+      await persistUnstoredStarterMeds(familyId);
+
       for (const med of data.medications || []) {
         await addDoc(collection(db, 'medications'), {
           ...med,
@@ -1823,6 +1858,8 @@ export default function PillLensApp() {
 
     setAddingManual(true);
     try {
+      await persistUnstoredStarterMeds(familyId);
+
       await addDoc(collection(db, 'medications'), {
         ...newMedData,
         patientName: session.account.patientName || 'Patient',
