@@ -31,10 +31,11 @@ export interface SlotTimes {
 }
 
 export interface SafetyFlag {
-  severity: 'high' | 'moderate' | 'info';
-  title: string;
-  detail: string;
-  drugs: string[];
+  type: 'duplicate_ingredient' | 'interaction' | 'food_timing' | string;
+  severity: 'warning' | 'caution' | 'high' | 'medium' | 'low' | 'moderate' | 'info';
+  medicines: string[];
+  message: string;
+  action?: string;
 }
 
 export interface SafetyReport {
