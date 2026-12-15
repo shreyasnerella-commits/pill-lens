@@ -1,12 +1,47 @@
 export type TimeSlot = 'morning' | 'afternoon' | 'night';
+
+export type SupportedLang =
+  | 'en-IN'
+  | 'hi-IN'
+  | 'ta-IN'
+  | 'te-IN'
+  | 'kn-IN'
+  | 'ml-IN'
+  | 'mr-IN'
+  | 'bn-IN'
+  | 'gu-IN'
+  | 'pa-IN';
+
 export type PillShape = 'round' | 'oval' | 'capsule';
-export type SupportedLang = 'en-IN' | 'ta-IN' | 'hi-IN' | 'te-IN';
-export type VerificationMethod = 'manual' | 'strip' | 'color' | 'color-offline';
+
+export type PillColorCategory =
+  | 'white'
+  | 'yellow'
+  | 'orange'
+  | 'pink'
+  | 'blue'
+  | 'green';
+
+export type VerificationMethod = 'strip' | 'color' | 'color-offline' | 'manual';
 
 export interface SlotTimes {
-  morning: string; // HH:mm e.g. "08:00"
-  afternoon: string; // HH:mm e.g. "14:00"
-  night: string; // HH:mm e.g. "20:00"
+  morning: string;
+  afternoon: string;
+  night: string;
+}
+
+export interface SafetyFlag {
+  severity: 'high' | 'moderate' | 'info';
+  title: string;
+  detail: string;
+  drugs: string[];
+}
+
+export interface SafetyReport {
+  signature: string;
+  checkedAt: string;
+  genericsByDrug: Record<string, string>;
+  flags: SafetyFlag[];
 }
 
 export interface MedicationItem {
@@ -18,39 +53,7 @@ export interface MedicationItem {
   slots: TimeSlot[];
   afterFood: boolean;
   colorHex: string;
-  colorCategory: 'white' | 'yellow' | 'orange' | 'pink' | 'blue' | 'green';
+  colorCategory: PillColorCategory;
   shape: PillShape;
-  audioScripts: Record<SupportedLang, string>;
-  audioBlobs?: Partial<Record<SupportedLang, string>>;
-  createdAt?: unknown;
-}
-
-export interface DoseLog {
-  id: string;
-  familyId?: string;
-  medId: string;
-  drugName?: string;
-  slot: TimeSlot;
-  dateStr: string;
-  status: 'taken' | 'missed' | 'pending';
-  verifiedByCamera?: boolean;
-  verifiedBy?: VerificationMethod;
-  confidence?: 'high' | 'medium' | 'low';
-  timestamp: number;
-  updatedAt?: unknown;
-}
-
-export interface SafetyFlag {
-  type: 'duplicate_ingredient' | 'dose_range' | 'interaction' | 'timing' | 'note';
-  severity: 'info' | 'caution' | 'warning';
-  medicines: string[];
-  message: string;
-  action: string;
-}
-
-export interface SafetyReport {
-  signature: string;
-  checkedAt: string;
-  genericsByDrug: Record<string, string>;
-  flags: SafetyFlag[];
+  audioScripts: Partial<Record<SupportedLang, string>> & { 'en-IN': string };
 }

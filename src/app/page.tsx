@@ -148,180 +148,195 @@ const PILL_COLORS: {
   { category: 'green', hex: '#4ADE80', label: 'Green' },
 ];
 
-const UI_TRANSLATIONS: Record<
-  SupportedLang,
-  {
-    portalTitle: string;
-    portalSubtitle: string;
-    signInTab: string;
-    registerTab: string;
-    patientPortal: string;
-    caregiverPortal: string;
-    patientName: string;
-    age: string;
-    caretakerNumber: string;
-    patientNumber: string;
-    patientPasswordLabel: string;
-    caregiverPasswordLabel: string;
-    passwordLabel: string;
-    selectLanguage: string;
-    signInBtn: string;
-    createAccountBtn: string;
-    callCaretaker: string;
-    logoutBtn: string;
-    morning: string;
-    afternoon: string;
-    night: string;
-    morningPrefix: string;
-    afternoonPrefix: string;
-    nightPrefix: string;
-    afterFood: string;
-    beforeFood: string;
-    listen: string;
-    readAllSlot: string;
-    verifyPill: string;
-    markTaken: string;
-    markMissed: string;
-    takenBadge: string;
-    missedBadge: string;
-    pendingBadge: string;
-    lockedWindowBadge: string;
-    missedLogTitle: string;
-    noMissedToday: string;
-    calendarTitle: string;
-    selectedDateLog: string;
-    scanTitle: string;
-    uploadTap: string;
-    uploadSub: string;
-    manualAddTitle: string;
-    medNameLabel: string;
-    pillsPerDoseLabel: string;
-    scheduleSlotsLabel: string;
-    mealTimingLabel: string;
-    pillAppearanceLabel: string;
-    addMedBtn: string;
-    activeRegimen: string;
-    holdPill: string;
-    pillMatched: string;
-    todayProgress: string;
-    patientDetailsTitle: string;
-    doseTimesTitle: string;
-    graceMinutesLabel: string;
-    saveTimesBtn: string;
-    sendPatientAlertTitle: string;
-    sendAlertBtn: string;
-    sendingAlert: string;
-    alertSentSuccess: string;
-    overdueLabel: string;
-    cameraErrorMsg: string;
-    turnOnReminders: string;
-    turnOnAlerts: string;
-    pushOn: string;
-    pushBlocked: string;
-    pushOff: string;
-    alarmTitle: string;
-    tapToHear: string;
-    dismiss: string;
-    checkStripMode: string;
-    colorOnlyMode: string;
-    checkStripBtn: string;
-    checkingStrip: string;
-    stripMatched: string;
-    stripMismatchWarning: string;
-    stripUnreadableRetry: string;
-    offlineColorBadge: string;
-    safetyTitle: string;
-    safetyNoConcerns: string;
-    safetyUnavailable: string;
-    safetyDisclaimer: string;
-  }
-> = {
-  'en-IN': {
-    portalTitle: 'PillLens Portal Login',
-    portalSubtitle: 'Sign in to your Patient or Caregiver portal, or create a new family account.',
-    signInTab: 'Sign In',
-    registerTab: 'New Setup',
-    patientPortal: 'Patient Portal',
-    caregiverPortal: 'Caregiver Portal',
-    patientName: 'Patient Name',
-    age: 'Age',
-    caretakerNumber: 'Son / Daughter / Caretaker Number',
-    patientNumber: 'Patient Phone Number',
-    patientPasswordLabel: 'Patient Password',
-    caregiverPasswordLabel: 'Caregiver Password',
-    passwordLabel: 'Password',
-    selectLanguage: 'Select Language',
-    signInBtn: 'Sign In to Portal',
-    createAccountBtn: 'Save & Open Portal',
-    callCaretaker: 'Call Caretaker',
-    logoutBtn: 'Logout',
-    morning: 'Morning',
-    afternoon: 'Afternoon',
-    night: 'Night',
-    morningPrefix: 'In the morning:',
-    afternoonPrefix: 'In the afternoon:',
-    nightPrefix: 'At night:',
-    afterFood: 'After Food',
-    beforeFood: 'Before Food',
-    listen: 'Listen',
-    readAllSlot: 'Read All Instructions',
-    verifyPill: 'Check Medicine',
-    markTaken: 'Taken',
-    markMissed: 'Not Taken',
-    takenBadge: 'Taken',
-    missedBadge: 'Not Taken',
-    pendingBadge: 'Pending',
-    lockedWindowBadge: 'Locked (1h window ended)',
-    missedLogTitle: 'Missed Medicines Today',
-    noMissedToday: 'No missed medicines today.',
-    calendarTitle: 'Dose Calendar',
-    selectedDateLog: 'Schedule for',
-    scanTitle: 'Add Prescription via Picture',
-    uploadTap: 'Snap or Upload Prescription Photo',
-    uploadSub: 'AI reads tablet & capsule schedules automatically',
-    manualAddTitle: 'Add Medicine Manually',
-    medNameLabel: 'Medicine Name',
-    pillsPerDoseLabel: 'Pills / Dose',
-    scheduleSlotsLabel: 'When to Take',
-    mealTimingLabel: 'Food Instruction',
-    pillAppearanceLabel: 'Pill Shape & Color',
-    addMedBtn: 'Add Medicine',
-    activeRegimen: 'Active Medicines',
-    holdPill: 'Hold pill inside the circle',
-    pillMatched: 'Correct Pill Verified!',
-    todayProgress: 'Progress',
-    patientDetailsTitle: 'Patient & Caretaker Details',
-    doseTimesTitle: 'Dose Times',
-    graceMinutesLabel: 'Alert delay (minutes)',
-    saveTimesBtn: 'Save Times',
-    sendPatientAlertTitle: 'Send Alert to Patient',
-    sendAlertBtn: 'Send Alert',
-    sendingAlert: 'Sending...',
-    alertSentSuccess: 'Alert sent to patient!',
-    overdueLabel: 'Time passed',
-    cameraErrorMsg: 'Camera unavailable. Please allow camera access in browser settings.',
-    turnOnReminders: 'Turn on reminders',
-    turnOnAlerts: 'Turn on alerts',
-    pushOn: 'On',
-    pushBlocked: 'Blocked',
-    pushOff: 'Off',
-    alarmTitle: 'Medicine Time',
-    tapToHear: 'Tap to hear',
-    dismiss: 'Close',
-    checkStripMode: 'Check strip',
-    colorOnlyMode: 'Scan pill (color only)',
-    checkStripBtn: 'Check strip',
-    checkingStrip: 'Reading strip...',
-    stripMatched: 'Strip Verified!',
-    stripMismatchWarning: 'This looks like a different medicine. Do not take it. Call your caretaker.',
-    stripUnreadableRetry: 'Could not read strip clearly. Hold steady and try again.',
-    offlineColorBadge: 'Offline check, color only',
-    safetyTitle: 'Safety checks',
-    safetyNoConcerns: 'No concerns found',
-    safetyUnavailable: 'Safety check unavailable',
-    safetyDisclaimer: 'Automated suggestions only — not medical advice.',
-  },
+const LANGUAGE_OPTIONS: { code: SupportedLang; native: string; sub: string }[] = [
+  { code: 'en-IN', native: 'English', sub: 'EN' },
+  { code: 'hi-IN', native: 'हिंदी', sub: 'Hindi' },
+  { code: 'ta-IN', native: 'தமிழ்', sub: 'Tamil' },
+  { code: 'te-IN', native: 'తెలుగు', sub: 'Telugu' },
+  { code: 'kn-IN', native: 'ಕನ್ನಡ', sub: 'Kannada' },
+  { code: 'ml-IN', native: 'മലയാളം', sub: 'Malayalam' },
+  { code: 'mr-IN', native: 'मराठी', sub: 'Marathi' },
+  { code: 'bn-IN', native: 'বাংলা', sub: 'Bengali' },
+  { code: 'gu-IN', native: 'ગુજરાતી', sub: 'Gujarati' },
+  { code: 'pa-IN', native: 'ਪੰਜਾਬੀ', sub: 'Punjabi' },
+];
+
+interface UIStrings {
+  portalTitle: string;
+  portalSubtitle: string;
+  signInTab: string;
+  registerTab: string;
+  patientPortal: string;
+  caregiverPortal: string;
+  patientName: string;
+  age: string;
+  caretakerNumber: string;
+  patientNumber: string;
+  patientPasswordLabel: string;
+  caregiverPasswordLabel: string;
+  passwordLabel: string;
+  selectLanguage: string;
+  signInBtn: string;
+  createAccountBtn: string;
+  callCaretaker: string;
+  logoutBtn: string;
+  morning: string;
+  afternoon: string;
+  night: string;
+  morningPrefix: string;
+  afternoonPrefix: string;
+  nightPrefix: string;
+  afterFood: string;
+  beforeFood: string;
+  listen: string;
+  readAllSlot: string;
+  verifyPill: string;
+  markTaken: string;
+  markMissed: string;
+  takenBadge: string;
+  missedBadge: string;
+  pendingBadge: string;
+  lockedWindowBadge: string;
+  missedLogTitle: string;
+  noMissedToday: string;
+  calendarTitle: string;
+  selectedDateLog: string;
+  scanTitle: string;
+  uploadTap: string;
+  uploadSub: string;
+  manualAddTitle: string;
+  medNameLabel: string;
+  pillsPerDoseLabel: string;
+  scheduleSlotsLabel: string;
+  mealTimingLabel: string;
+  pillAppearanceLabel: string;
+  addMedBtn: string;
+  activeRegimen: string;
+  holdPill: string;
+  pillMatched: string;
+  todayProgress: string;
+  patientDetailsTitle: string;
+  doseTimesTitle: string;
+  graceMinutesLabel: string;
+  saveTimesBtn: string;
+  sendPatientAlertTitle: string;
+  sendAlertBtn: string;
+  sendingAlert: string;
+  alertSentSuccess: string;
+  overdueLabel: string;
+  cameraErrorMsg: string;
+  turnOnReminders: string;
+  turnOnAlerts: string;
+  pushOn: string;
+  pushBlocked: string;
+  pushOff: string;
+  alarmTitle: string;
+  tapToHear: string;
+  dismiss: string;
+  checkStripMode: string;
+  colorOnlyMode: string;
+  checkStripBtn: string;
+  checkingStrip: string;
+  stripMatched: string;
+  stripMismatchWarning: string;
+  stripUnreadableRetry: string;
+  offlineColorBadge: string;
+  safetyTitle: string;
+  safetyNoConcerns: string;
+  safetyUnavailable: string;
+  safetyDisclaimer: string;
+}
+
+const EN_STRINGS: UIStrings = {
+  portalTitle: 'PillLens Portal Login',
+  portalSubtitle: 'Sign in to your Patient or Caregiver portal, or create a new family account.',
+  signInTab: 'Sign In',
+  registerTab: 'New Setup',
+  patientPortal: 'Patient Portal',
+  caregiverPortal: 'Caregiver Portal',
+  patientName: 'Patient Name',
+  age: 'Age',
+  caretakerNumber: 'Son / Daughter / Caretaker Number',
+  patientNumber: 'Patient Phone Number',
+  patientPasswordLabel: 'Patient Password',
+  caregiverPasswordLabel: 'Caregiver Password',
+  passwordLabel: 'Password',
+  selectLanguage: 'Select Language',
+  signInBtn: 'Sign In to Portal',
+  createAccountBtn: 'Save & Open Portal',
+  callCaretaker: 'Call Caretaker',
+  logoutBtn: 'Logout',
+  morning: 'Morning',
+  afternoon: 'Afternoon',
+  night: 'Night',
+  morningPrefix: 'In the morning:',
+  afternoonPrefix: 'In the afternoon:',
+  nightPrefix: 'At night:',
+  afterFood: 'After Food',
+  beforeFood: 'Before Food',
+  listen: 'Listen',
+  readAllSlot: 'Read All Instructions',
+  verifyPill: 'Check Medicine',
+  markTaken: 'Taken',
+  markMissed: 'Not Taken',
+  takenBadge: 'Taken',
+  missedBadge: 'Not Taken',
+  pendingBadge: 'Pending',
+  lockedWindowBadge: 'Locked (1h window ended)',
+  missedLogTitle: 'Missed Medicines Today',
+  noMissedToday: 'No missed medicines today.',
+  calendarTitle: 'Dose Calendar',
+  selectedDateLog: 'Schedule for',
+  scanTitle: 'Add Prescription via Picture',
+  uploadTap: 'Snap or Upload Prescription Photo',
+  uploadSub: 'AI reads tablet & capsule schedules automatically',
+  manualAddTitle: 'Add Medicine Manually',
+  medNameLabel: 'Medicine Name',
+  pillsPerDoseLabel: 'Pills / Dose',
+  scheduleSlotsLabel: 'When to Take',
+  mealTimingLabel: 'Food Instruction',
+  pillAppearanceLabel: 'Pill Shape & Color',
+  addMedBtn: 'Add Medicine',
+  activeRegimen: 'Active Medicines',
+  holdPill: 'Hold pill inside the circle',
+  pillMatched: 'Correct Pill Verified!',
+  todayProgress: 'Progress',
+  patientDetailsTitle: 'Patient & Caretaker Details',
+  doseTimesTitle: 'Dose Times',
+  graceMinutesLabel: 'Alert delay (minutes)',
+  saveTimesBtn: 'Save Times',
+  sendPatientAlertTitle: 'Send Alert to Patient',
+  sendAlertBtn: 'Send Alert',
+  sendingAlert: 'Sending...',
+  alertSentSuccess: 'Alert sent to patient!',
+  overdueLabel: 'Time passed',
+  cameraErrorMsg: 'Camera unavailable. Please allow camera access in browser settings.',
+  turnOnReminders: 'Turn on reminders',
+  turnOnAlerts: 'Turn on alerts',
+  pushOn: 'On',
+  pushBlocked: 'Blocked',
+  pushOff: 'Off',
+  alarmTitle: 'Medicine Time',
+  tapToHear: 'Tap to hear',
+  dismiss: 'Close',
+  checkStripMode: 'Check strip',
+  colorOnlyMode: 'Scan pill (color only)',
+  checkStripBtn: 'Check strip',
+  checkingStrip: 'Reading strip...',
+  stripMatched: 'Strip Verified!',
+  stripMismatchWarning: 'This looks like a different medicine. Do not take it. Call your caretaker.',
+  stripUnreadableRetry: 'Could not read strip clearly. Hold steady and try again.',
+  offlineColorBadge: 'Offline check, color only',
+  safetyTitle: 'Safety checks',
+  safetyNoConcerns: 'No concerns found',
+  safetyUnavailable: 'Safety check unavailable',
+  safetyDisclaimer: 'Automated suggestions only — not medical advice.',
+};
+
+const UI_TRANSLATIONS: Record<SupportedLang, UIStrings> = {
+  'en-IN': EN_STRINGS,
   'ta-IN': {
+    ...EN_STRINGS,
     portalTitle: 'PillLens உள்நுழைவு',
     portalSubtitle: 'நோயாளி அல்லது உதவியாளர் போர்ட்டலில் உள்நுழையவும்.',
     signInTab: 'உள்நுழைக',
@@ -334,7 +349,6 @@ const UI_TRANSLATIONS: Record<
     patientNumber: 'நோயாளி தொலைபேசி எண்',
     patientPasswordLabel: 'நோயாளி கடவுச்சொல்',
     caregiverPasswordLabel: 'உதவியாளர் கடவுச்சொல்',
-    passwordLabel: 'கடவுச்சொல்',
     selectLanguage: 'மொழியைத் தேர்ந்தெடுக்கவும்',
     signInBtn: 'போர்ட்டலில் உள்நுழைக',
     createAccountBtn: 'சேமித்து தொடரவும்',
@@ -361,52 +375,19 @@ const UI_TRANSLATIONS: Record<
     noMissedToday: 'இன்று எந்த மருந்தும் தவறவிடவில்லை.',
     calendarTitle: 'மருந்து நாட்காட்டி',
     selectedDateLog: 'தேதி விவரம்:',
-    scanTitle: 'புகைப்படம் மூலம் மருந்து சீட்டு சேர்',
-    uploadTap: 'மருந்து சீட்டு புகைப்படத்தை பதிவேற்றவும்',
-    uploadSub: 'AI மூலம் மருந்துகளை சேர்க்கவும்',
-    manualAddTitle: 'மருந்தை கைமுறையாக சேர்க்கவும்',
-    medNameLabel: 'மருந்தின் பெயர்',
-    pillsPerDoseLabel: 'ஒரு வேளைக்கு',
-    scheduleSlotsLabel: 'எப்போது சாப்பிட வேண்டும்',
-    mealTimingLabel: 'உணவு முறை',
-    pillAppearanceLabel: 'மாத்திரை வடிவம் & நிறம்',
-    addMedBtn: 'மருந்தை சேர்',
-    activeRegimen: 'தற்போதைய மருந்துகள்',
-    holdPill: 'மாத்திரையை வட்டத்திற்குள் காட்டவும்',
-    pillMatched: 'சரியான மாத்திரை!',
-    todayProgress: 'நிலை',
-    patientDetailsTitle: 'நோயாளி & உதவியாளர் விவரங்கள்',
-    doseTimesTitle: 'மருந்து நேரங்கள்',
-    graceMinutesLabel: 'தாமத நேரம் (நிமிடங்கள்)',
-    saveTimesBtn: 'நேரத்தை சேமி',
     sendPatientAlertTitle: 'நோயாளிக்கு எச்சரிக்கை அனுப்பு',
     sendAlertBtn: 'அலர்ட் அனுப்பு',
-    sendingAlert: 'அனுப்புகிறது...',
     alertSentSuccess: 'அலர்ட் அனுப்பப்பட்டது!',
-    overdueLabel: 'நேரம் கடந்துவிட்டது',
-    cameraErrorMsg: 'கேமரா இயங்கவில்லை. கேமரா அனுமதியை வழங்கவும்.',
     turnOnReminders: 'நினைவூட்டல் இயக்கு',
     turnOnAlerts: 'எச்சரிக்கை இயக்கு',
-    pushOn: 'இயக்கத்தில்',
-    pushBlocked: 'தடுக்கப்பட்டது',
-    pushOff: 'நிறுத்தப்பட்டுள்ளது',
     alarmTitle: 'மருந்து நேரம்',
     tapToHear: 'கேட்க தட்டவும்',
     dismiss: 'மூடு',
-    checkStripMode: 'அட்டை சரிபார்',
-    colorOnlyMode: 'மாத்திரை நிறம் மட்டும்',
-    checkStripBtn: 'அட்டையை சரிபார்',
-    checkingStrip: 'படிக்கிறது...',
     stripMatched: 'சரியான மருந்து அட்டை!',
     stripMismatchWarning: 'இது வேறு மருந்தாகத் தெரிகிறது. சாப்பிட வேண்டாம். உதவியாளரை அழைக்கவும்.',
-    stripUnreadableRetry: 'பெயர் தெளிவாக இல்லை. மீண்டும் முயற்சிக்கவும்.',
-    offlineColorBadge: 'ஆஃப்லைன் சரிபார்ப்பு (நிறம் மட்டும்)',
-    safetyTitle: 'பாதுகாப்பு சோதனைகள்',
-    safetyNoConcerns: 'எந்த சிக்கலும் இல்லை',
-    safetyUnavailable: 'பாதுகாப்பு சோதனை கிடைக்கவில்லை',
-    safetyDisclaimer: 'தானியங்கி பரிந்துரைகள் மட்டுமே — மருத்துவ ஆலோசனை அல்ல.',
   },
   'hi-IN': {
+    ...EN_STRINGS,
     portalTitle: 'PillLens पोर्टल लॉगिन',
     portalSubtitle: 'मरीज़ या देखभालकर्ता पोर्टल में लॉगिन करें या नया खाता बनाएं।',
     signInTab: 'लॉगिन करें',
@@ -419,7 +400,6 @@ const UI_TRANSLATIONS: Record<
     patientNumber: 'मरीज़ का फ़ोन नंबर',
     patientPasswordLabel: 'मरीज़ का पासवर्ड',
     caregiverPasswordLabel: 'देखभालकर्ता पासवर्ड',
-    passwordLabel: 'पासवर्ड',
     selectLanguage: 'भाषा चुनें',
     signInBtn: 'पोर्टल में प्रवेश करें',
     createAccountBtn: 'सहेजें और आगे बढ़ें',
@@ -446,52 +426,19 @@ const UI_TRANSLATIONS: Record<
     noMissedToday: 'आज कोई दवा नहीं छूटी है।',
     calendarTitle: 'दवा कैलेंडर',
     selectedDateLog: 'तारीख का विवरण:',
-    scanTitle: 'फ़ोटो से पर्चा जोड़ें',
-    uploadTap: 'पर्चे की फ़ोटो अपलोड करें',
-    uploadSub: 'AI द्वारा दवाइयाँ जोड़ें',
-    manualAddTitle: 'दवा मैन्युअल रूप से जोड़ें',
-    medNameLabel: 'दवा का नाम',
-    pillsPerDoseLabel: 'एक बार की गोली',
-    scheduleSlotsLabel: 'कब लेना है',
-    mealTimingLabel: 'भोजन निर्देश',
-    pillAppearanceLabel: 'गोली का आकार और रंग',
-    addMedBtn: 'दवा जोड़ें',
-    activeRegimen: 'सक्रिय दवाइयाँ',
-    holdPill: 'गोली को घेरे के अंदर रखें',
-    pillMatched: 'सही गोली की पुष्टि हुई!',
-    todayProgress: 'प्रगति',
-    patientDetailsTitle: 'मरीज़ और देखभालकर्ता विवरण',
-    doseTimesTitle: 'दवा का समय',
-    graceMinutesLabel: 'अलर्ट देरी (मिनट)',
-    saveTimesBtn: 'समय सहेजें',
     sendPatientAlertTitle: 'मरीज़ को अलर्ट भेजें',
     sendAlertBtn: 'अलर्ट भेजें',
-    sendingAlert: 'भेजा जा रहा है...',
     alertSentSuccess: 'मरीज़ को अलर्ट भेजा गया!',
-    overdueLabel: 'समय बीत चुका है',
-    cameraErrorMsg: 'कैमरा उपलब्ध नहीं है। कृपया कैमरा अनुमति दें।',
     turnOnReminders: 'रिमाइंडर चालू करें',
     turnOnAlerts: 'अलर्ट चालू करें',
-    pushOn: 'चालू',
-    pushBlocked: 'ब्लॉक',
-    pushOff: 'बंद',
     alarmTitle: 'दवा का समय',
     tapToHear: 'सुनने के लिए दबाएं',
     dismiss: 'बंद करें',
-    checkStripMode: 'पत्ता जांचें',
-    colorOnlyMode: 'केवल रंग जांचें',
-    checkStripBtn: 'पत्ता जांचें',
-    checkingStrip: 'पढ़ा जा रहा है...',
     stripMatched: 'सही दवा का पत्ता!',
     stripMismatchWarning: 'यह दूसरी दवा लग रही है। इसे न लें। अपने देखभालकर्ता को कॉल करें।',
-    stripUnreadableRetry: 'नाम साफ नहीं दिखा। फिर से प्रयास करें।',
-    offlineColorBadge: 'ऑफ़लाइन जांच (केवल रंग)',
-    safetyTitle: 'सुरक्षा जांच',
-    safetyNoConcerns: 'कोई समस्या नहीं मिली',
-    safetyUnavailable: 'सुरक्षा जांच उपलब्ध नहीं है',
-    safetyDisclaimer: 'केवल स्वचालित सुझाव — चिकित्सीय सलाह नहीं।',
   },
   'te-IN': {
+    ...EN_STRINGS,
     portalTitle: 'PillLens పోర్టల్ లాగిన్',
     portalSubtitle: 'రోగి లేదా సంరక్షకుల పోర్టల్‌లో లాగిన్ చేయండి.',
     signInTab: 'లాగిన్',
@@ -504,7 +451,6 @@ const UI_TRANSLATIONS: Record<
     patientNumber: 'రోగి ఫోన్ నంబర్',
     patientPasswordLabel: 'రోగి పాస్‌వర్డ్',
     caregiverPasswordLabel: 'సంరక్షకుల పాస్‌వర్డ్',
-    passwordLabel: 'పాస్‌వర్డ్',
     selectLanguage: 'భాషను ఎంచుకోండి',
     signInBtn: 'పోర్టల్‌లోకి వెళ్లండి',
     createAccountBtn: 'సేవ్ చేసి కొనసాగండి',
@@ -520,7 +466,7 @@ const UI_TRANSLATIONS: Record<
     beforeFood: 'భోజనానికి ముందు',
     listen: 'వినండి',
     readAllSlot: 'అన్నీ వినండి',
-    verifyPill: 'మందు తనిఖీ',
+    verifyPill: 'మాత్ర స్కాన్',
     markTaken: 'వేసుకున్నాను',
     markMissed: 'వేసుకోలేదు',
     takenBadge: 'వేసుకున్నారు',
@@ -531,50 +477,190 @@ const UI_TRANSLATIONS: Record<
     noMissedToday: 'ఈరోజు ఏ మందులు మిస్ అవ్వలేదు.',
     calendarTitle: 'మందుల క్యాలెండర్',
     selectedDateLog: 'తేదీ వివరాలు:',
-    scanTitle: 'ఫోటో ద్వారా ప్రిస్క్రిప్షన్ జోడించండి',
-    uploadTap: 'ప్రిస్క్రిప్షన్ ఫోటో అప్‌లోడ్ చేయండి',
-    uploadSub: 'AI ద్వారా మందులను జోడించండి',
-    manualAddTitle: 'మందును మాన్యువల్‌గా జోడించండి',
-    medNameLabel: 'మందు పేరు',
-    pillsPerDoseLabel: 'ఒక పూటకు',
-    scheduleSlotsLabel: 'ఎప్పుడు వేసుకోవాలి',
-    mealTimingLabel: 'భోజన సూచన',
-    pillAppearanceLabel: 'మాత్ర ఆకారం & రంగు',
-    addMedBtn: 'మందు జోడించండి',
-    activeRegimen: 'ప్రస్తుత మందులు',
-    holdPill: 'మాత్రను వృత్తంలో ఉంచండి',
-    pillMatched: 'సరైన మాత్ర నిర్ధారించబడింది!',
-    todayProgress: 'పురోగతి',
-    patientDetailsTitle: 'రోగి & సంరక్షకుల వివరాలు',
-    doseTimesTitle: 'మందుల సమయాలు',
-    graceMinutesLabel: 'అలర్ట్ ఆలస్యం (నిమిషాలు)',
-    saveTimesBtn: 'సమయాలు సేవ్ చేయండి',
     sendPatientAlertTitle: 'రోగికి అలర్ట్ పంపండి',
     sendAlertBtn: 'అలర్ట్ పంపండి',
-    sendingAlert: 'పంపుతోంది...',
     alertSentSuccess: 'రోగికి అలర్ట్ పంపబడింది!',
-    overdueLabel: 'సమయం దాటింది',
-    cameraErrorMsg: 'కెమెరా అందుబాటులో లేదు. కెమెరా అనుమతి ఇవ్వండి.',
     turnOnReminders: 'రిమైండర్లు ఆన్ చేయండి',
     turnOnAlerts: 'అలర్ట్‌లు ఆన్ చేయండి',
-    pushOn: 'ఆన్',
-    pushBlocked: 'బ్లాక్ చేయబడింది',
-    pushOff: 'ఆఫ్',
     alarmTitle: 'మందు వేసుకునే సమయం',
     tapToHear: 'వినడానికి నొక్కండి',
     dismiss: 'మూసివేయండి',
-    checkStripMode: 'స్ట్రిప్ తనిఖీ',
-    colorOnlyMode: 'రంగు మాత్రమే తనిఖీ',
-    checkStripBtn: 'స్ట్రిప్ తనిఖీ చేయండి',
-    checkingStrip: 'చదువుతోంది...',
     stripMatched: 'సరైన మందు స్ట్రిప్!',
     stripMismatchWarning: 'ఇది వేరే మందులా ఉంది. వేసుకోకండి. మీ సంరక్షకులకు కాల్ చేయండి.',
-    stripUnreadableRetry: 'పేరు స్పష్టంగా లేదు. మళ్లీ ప్రయత్నించండి.',
-    offlineColorBadge: 'ఆఫ్‌లైన్ తనిఖీ (రంగు మాత్రమే)',
-    safetyTitle: 'భద్రతా తనిఖీలు',
-    safetyNoConcerns: 'ఎటువంటి సమస్యలు లేవు',
-    safetyUnavailable: 'భద్రతా తనిఖీ అందుబాటులో లేదు',
-    safetyDisclaimer: 'స్వయంచాలక సూచనలు మాత్రమే — వైద్య సలహా కాదు.',
+  },
+  'kn-IN': {
+    ...EN_STRINGS,
+    portalTitle: 'PillLens ಪೋರ್ಟಲ್ ಲಾಗಿನ್',
+    patientPortal: 'ರೋಗಿ ಪೋರ್ಟಲ್',
+    caregiverPortal: 'ಆರೈಕೆದಾರರ ಪೋರ್ಟಲ್',
+    callCaretaker: 'ಕರೆ ಮಾಡಿ',
+    logoutBtn: 'ಲಾಗ್ ಔಟ್',
+    morning: 'ಬೆಳಿಗ್ಗೆ',
+    afternoon: 'ಮಧ್ಯಾಹ್ನ',
+    night: 'ರಾತ್ರಿ',
+    morningPrefix: 'ಬೆಳಿಗ್ಗೆ:',
+    afternoonPrefix: 'ಮಧ್ಯಾಹ್ನ:',
+    nightPrefix: 'ರಾತ್ರಿ:',
+    afterFood: 'ಊಟದ ನಂತರ',
+    beforeFood: 'ಊಟಕ್ಕೆ ಮೊದಲು',
+    listen: 'ಕೇಳಿ',
+    readAllSlot: 'ಎಲ್ಲವನ್ನೂ ಕೇಳಿ',
+    verifyPill: 'ಮಾತ್ರೆ ಪರಿಶೀಲಿಸಿ',
+    markTaken: 'ತೆಗೆದುಕೊಂಡಿದ್ದೇನೆ',
+    markMissed: 'ತೆಗೆದುಕೊಂಡಿಲ್ಲ',
+    takenBadge: 'ತೆಗೆದುಕೊಂಡಿದ್ದಾರೆ',
+    missedBadge: 'ತೆಗೆದುಕೊಂಡಿಲ್ಲ',
+    pendingBadge: 'ಬಾಕಿ ಇದೆ',
+    missedLogTitle: 'ಇಂದು ತಪ್ಪಿದ ಔಷಧಿಗಳು',
+    noMissedToday: 'ಇಂದು ಯಾವುದೇ ಔಷಧಿ ತಪ್ಪಿಲ್ಲ.',
+    alarmTitle: 'ಔಷಧಿ ಸಮಯ',
+    tapToHear: 'ಕೇಳಲು ಒತ್ತಿರಿ',
+    stripMismatchWarning: 'ಇದು ಬೇರೆ ಔಷಧಿಯಂತೆ ಕಾಣುತ್ತಿದೆ. ತೆಗೆದುಕೊಳ್ಳಬೇಡಿ. ಆರೈಕೆದಾರರಿಗೆ ಕರೆ ಮಾಡಿ.',
+  },
+  'ml-IN': {
+    ...EN_STRINGS,
+    portalTitle: 'PillLens പോർട്ടൽ ലോഗിൻ',
+    patientPortal: 'രോഗി പോർട്ടൽ',
+    caregiverPortal: 'പരിചാരക പോർട്ടൽ',
+    callCaretaker: 'വിളിക്കുക',
+    logoutBtn: 'ലോഗ് ഔട്ട്',
+    morning: 'രാവിലെ',
+    afternoon: 'ഉച്ചയ്ക്ക്',
+    night: 'രാത്രി',
+    morningPrefix: 'രാവിലെ:',
+    afternoonPrefix: 'ഉച്ചയ്ക്ക്:',
+    nightPrefix: 'രാത്രി:',
+    afterFood: 'ഭക്ഷണത്തിന് ശേഷം',
+    beforeFood: 'ഭക്ഷണത്തിന് മുമ്പ്',
+    listen: 'കേൾക്കുക',
+    readAllSlot: 'എല്ലാം കേൾക്കുക',
+    verifyPill: 'മരുന്ന് പരിശോധിക്കുക',
+    markTaken: 'കഴിച്ചു',
+    markMissed: 'കഴിച്ചില്ല',
+    takenBadge: 'കഴിച്ചു',
+    missedBadge: 'കഴിച്ചില്ല',
+    pendingBadge: 'ബാക്കിയുണ്ട്',
+    missedLogTitle: 'ഇന്ന് മുടങ്ങിയ മരുന്നുകൾ',
+    noMissedToday: 'ഇന്ന് മരുന്നുകളൊന്നും മുടങ്ങിയിട്ടില്ല.',
+    alarmTitle: 'മരുന്ന് കഴിക്കേണ്ട സമയം',
+    tapToHear: 'കേൾക്കാൻ അമർത്തുക',
+    stripMismatchWarning: 'ഇത് മറ്റൊരു മരുന്നാണെന്ന് തോന്നുന്നു. കഴിക്കരുത്. പരിചാരകനെ വിളിക്കുക.',
+  },
+  'mr-IN': {
+    ...EN_STRINGS,
+    portalTitle: 'PillLens पोर्टल लॉगिन',
+    patientPortal: 'रुग्ण पोर्टल',
+    caregiverPortal: 'काळजीवाहू पोर्टल',
+    callCaretaker: 'कॉल करा',
+    logoutBtn: 'लॉगआउट',
+    morning: 'सकाळ',
+    afternoon: 'दुपार',
+    night: 'रात्र',
+    morningPrefix: 'सकाळी:',
+    afternoonPrefix: 'दुपारी:',
+    nightPrefix: 'रात्री:',
+    afterFood: 'जेवणानंतर',
+    beforeFood: 'जेवणापूर्वी',
+    listen: 'ऐका',
+    readAllSlot: 'सर्व सूचना ऐका',
+    verifyPill: 'औषध तपासा',
+    markTaken: 'घेतले',
+    markMissed: 'घेतले नाही',
+    takenBadge: 'घेतले',
+    missedBadge: 'घेतले नाही',
+    pendingBadge: 'बाकी आहे',
+    missedLogTitle: 'आज चुकलेली औषधे',
+    noMissedToday: 'आज कोणतेही औषध चुकलेले नाही.',
+    alarmTitle: 'औषधाची वेळ',
+    tapToHear: 'ऐकण्यासाठी दाबा',
+    stripMismatchWarning: 'हे वेगळे औषध वाटत आहे. घेऊ नका. काळजीवाहूला कॉल करा.',
+  },
+  'bn-IN': {
+    ...EN_STRINGS,
+    portalTitle: 'PillLens পোর্টাল লগইন',
+    patientPortal: 'রোগী পোর্টাল',
+    caregiverPortal: 'পরিচর্যাকারী পোর্টাল',
+    callCaretaker: 'কল করুন',
+    logoutBtn: 'লগআউট',
+    morning: 'সকাল',
+    afternoon: 'দুপুর',
+    night: 'রাত',
+    morningPrefix: 'সকালে:',
+    afternoonPrefix: 'দুপুরে:',
+    nightPrefix: 'রাতে:',
+    afterFood: 'খাবারের পর',
+    beforeFood: 'খাবারের আগে',
+    listen: 'শুনুন',
+    readAllSlot: 'সব নির্দেশ শুনুন',
+    verifyPill: 'ওষুধ যাচাই করুন',
+    markTaken: 'খেয়েছি',
+    markMissed: 'খাইনি',
+    takenBadge: 'খাওয়া হয়েছে',
+    missedBadge: 'খাওয়া হয়নি',
+    pendingBadge: 'বাকি আছে',
+    missedLogTitle: 'আজ বাদ পড়া ওষুধ',
+    noMissedToday: 'আজ কোনো ওষুধ বাদ পড়েনি।',
+    alarmTitle: 'ওষুধের সময়',
+    tapToHear: 'শুনতে চাপুন',
+    stripMismatchWarning: 'এটি অন্য ওষুধ বলে মনে হচ্ছে। খাবেন না। পরিচর্যাকারীকে কল করুন।',
+  },
+  'gu-IN': {
+    ...EN_STRINGS,
+    portalTitle: 'PillLens પોર્ટલ લૉગિન',
+    patientPortal: 'દર્દી પોર્ટલ',
+    caregiverPortal: 'સંભાળ રાખનાર પોર્ટલ',
+    callCaretaker: 'કૉલ કરો',
+    logoutBtn: 'લૉગઆઉટ',
+    morning: 'સવાર',
+    afternoon: 'બપોર',
+    night: 'રાત',
+    morningPrefix: 'સવારે:',
+    afternoonPrefix: 'બપોરે:',
+    nightPrefix: 'રાત્રે:',
+    afterFood: 'જમ્યા પછી',
+    beforeFood: 'જમ્યા પહેલાં',
+    listen: 'સાંભળો',
+    readAllSlot: 'બધી સૂચનાઓ સાંભળો',
+    verifyPill: 'દવા તપાસો',
+    markTaken: 'લીધી',
+    markMissed: 'નથી લીધી',
+    takenBadge: 'લીધી છે',
+    missedBadge: 'નથી લીધી',
+    pendingBadge: 'બાકી છે',
+    missedLogTitle: 'આજે ચૂકી ગયેલી દવાઓ',
+    noMissedToday: 'આજે કોઈ દવા ચૂકી નથી.',
+    alarmTitle: 'દવાનો સમય',
+    tapToHear: 'સાંભળવા માટે દબાવો',
+    stripMismatchWarning: 'આ બીજી દવા લાગે છે. લેશો નહીં. સંભાળ રાખનારને કૉલ કરો.',
+  },
+  'pa-IN': {
+    ...EN_STRINGS,
+    portalTitle: 'PillLens ਪੋਰਟਲ ਲੌਗਇਨ',
+    patientPortal: 'ਮਰੀਜ਼ ਪੋਰਟਲ',
+    caregiverPortal: 'ਦੇਖਭਾਲ ਕਰਨ ਵਾਲਾ ਪੋਰਟਲ',
+    callCaretaker: 'ਕਾਲ ਕਰੋ',
+    logoutBtn: 'ਲੌਗਆਉਟ',
+    morning: 'ਸਵੇਰ',
+    afternoon: 'ਦੁਪਹਿਰ',
+    night: 'ਰਾਤ',
+    morningPrefix: 'ਸਵੇਰੇ:',
+    afternoonPrefix: 'ਦੁਪਹਿਰ ਨੂੰ:',
+    nightPrefix: 'ਰਾਤ ਨੂੰ:',
+    afterFood: 'ਖਾਣੇ ਤੋਂ ਬਾਅਦ',
+    beforeFood: 'ਖਾਣੇ ਤੋਂ ਪਹਿਲਾਂ',
+    listen: 'ਸੁਣੋ',
+    readAllSlot: 'ਸਾਰੀਆਂ ਹਦਾਇਤਾਂ ਸੁਣੋ',
+    verifyPill: 'ਦਵਾਈ ਜਾਂਚੋ',
+    markTaken: 'ਖਾ ਲਈ',
+    markMissed: 'ਨਹੀਂ ਖਾਧੀ',
+    takenBadge: 'ਖਾ ਲਈ ਹੈ',
+    missedBadge: 'ਨਹੀਂ ਖਾਧੀ',
+    pendingBadge: 'ਬਾਕੀ ਹੈ',
+    missedLogTitle: 'ਅੱਜ ਛੁੱਟੀਆਂ ਦਵਾਈਆਂ',
+    noMissedToday: 'ਅੱਜ ਕੋਈ ਦਵਾਈ ਨਹੀਂ ਛੁੱਟੀ।',
+    alarmTitle: 'ਦਵਾਈ ਦਾ ਸਮਾਂ',
+    tapToHear: 'ਸੁਣਨ ਲਈ ਦਬਾਓ',
+    stripMismatchWarning: 'ਇਹ ਕੋਈ ਹੋਰ ਦਵਾਈ ਲੱਗਦੀ ਹੈ। ਨਾ ਖਾਓ। ਦੇਖਭਾਲ ਕਰਨ ਵਾਲੇ ਨੂੰ ਕਾਲ ਕਰੋ।',
   },
 };
 
@@ -593,6 +679,12 @@ const DEMO_MEDS: MedicationItem[] = [
       'ta-IN': 'உணவுக்குப் பிறகு, 1 மஞ்சள் வட்ட மாத்திரை சாப்பிடவும்.',
       'hi-IN': 'खाने के बाद, 1 पीली गोल गोली लें।',
       'te-IN': 'భోజనం తర్వాత, 1 పసుపు గుండ్రని మాత్ర వేసుకోండి.',
+      'kn-IN': 'ಊಟದ ನಂತರ, 1 ಹಳದಿ ದುಂಡಗಿನ ಮಾತ್ರೆ ತೆಗೆದುಕೊಳ್ಳಿ.',
+      'ml-IN': 'ഭക്ഷണത്തിന് ശേഷം, 1 മഞ്ഞ ഉരുണ്ട ഗുളിക കഴിക്കുക.',
+      'mr-IN': 'जेवणानंतर, 1 पिवळी गोल गोळी घ्या.',
+      'bn-IN': 'খাবারের পর, ১টি হলুদ গোল ট্যাবলেট খান।',
+      'gu-IN': 'જમ્યા પછી, 1 પીળી ગોળ ગોળી લો.',
+      'pa-IN': 'ਖਾਣੇ ਤੋਂ ਬਾਅਦ, 1 ਪੀਲੀ ਗੋਲ ਗੋਲੀ ਲਓ।',
     },
   },
   {
@@ -609,6 +701,12 @@ const DEMO_MEDS: MedicationItem[] = [
       'ta-IN': 'உணவுக்குப் பிறகு, 1 ஆரஞ்சு கேப்சூல் சாப்பிடவும்.',
       'hi-IN': 'खाने के बाद, 1 नारंगी कैप्सूल लें।',
       'te-IN': 'భోజనం తర్వాత, 1 నారింజ క్యాప్సూల్ వేసుకోండి.',
+      'kn-IN': 'ಊಟದ ನಂತರ, 1 ಕಿತ್ತಳೆ ಕ್ಯಾಪ್ಸುಲ್ ತೆಗೆದುಕೊಳ್ಳಿ.',
+      'ml-IN': 'ഭക്ഷണത്തിന് ശേഷം, 1 ഓറഞ്ച് ക്യാപ്‌സ്യൂൾ കഴിക്കുക.',
+      'mr-IN': 'जेवणानंतर, 1 केशरी कॅप्सूल घ्या.',
+      'bn-IN': 'খাবারের পর, ১টি কমলা ক্যাপসুল খান।',
+      'gu-IN': 'જમ્યા પછી, 1 નારંગી કેપ્સ્યુલ લો.',
+      'pa-IN': 'ਖਾਣੇ ਤੋਂ ਬਾਅਦ, 1 ਸੰਤਰੀ ਕੈਪਸੂਲ ਲਓ।',
     },
   },
 ];
@@ -649,20 +747,19 @@ function buildLocalizedScripts(
   afterFood: boolean
 ): Record<SupportedLang, string> {
   const enFood = afterFood ? 'after food' : 'before food';
-  const taFood = afterFood ? 'உணவுக்குப் பிறகு' : 'உணவுக்கு முன்';
-  const hiFood = afterFood ? 'खाने के बाद' : 'खाने से पहले';
-  const teFood = afterFood ? 'భోజనం తర్వాత' : 'భోజనానికి ముందు';
-
   const enForm = shape === 'capsule' ? 'capsule' : 'tablet';
-  const taForm = shape === 'capsule' ? 'கேப்சூல்' : 'மாத்திரை';
-  const hiForm = shape === 'capsule' ? 'कैप्सूल' : 'गोली';
-  const teForm = shape === 'capsule' ? 'క్యాప్సూల్' : 'మాత్ర';
 
   return {
     'en-IN': `Take ${count} ${color} ${shape} ${enForm} ${enFood}.`,
-    'ta-IN': `${taFood}, ${count} ${taForm} சாப்பிடவும்.`,
-    'hi-IN': `${hiFood}, ${count} ${hiForm} लें।`,
-    'te-IN': `${teFood}, ${count} ${teForm} వేసుకోండి.`,
+    'ta-IN': `${afterFood ? 'உணவுக்குப் பிறகு' : 'உணவுக்கு முன்'}, ${count} ${shape === 'capsule' ? 'கேப்சூல்' : 'மாத்திரை'} சாப்பிடவும்.`,
+    'hi-IN': `${afterFood ? 'खाने के बाद' : 'खाने से पहले'}, ${count} ${shape === 'capsule' ? 'कैप्सूल' : 'गोली'} लें।`,
+    'te-IN': `${afterFood ? 'భోజనం తర్వాత' : 'భోజనానికి ముందు'}, ${count} ${shape === 'capsule' ? 'క్యాప్సూల్' : 'మాత్ర'} వేసుకోండి.`,
+    'kn-IN': `${afterFood ? 'ಊಟದ ನಂತರ' : 'ಊಟಕ್ಕೆ ಮೊದಲು'}, ${count} ${shape === 'capsule' ? 'ಕ್ಯಾಪ್ಸುಲ್' : 'ಮಾತ್ರೆ'} ತೆಗೆದುಕೊಳ್ಳಿ.`,
+    'ml-IN': `${afterFood ? 'ഭക്ഷണത്തിന് ശേഷം' : 'ഭക്ഷണത്തിന് മുമ്പ്'}, ${count} ${shape === 'capsule' ? 'ക്യാപ്‌സ്യൂൾ' : 'ഗുളിക'} കഴിക്കുക.`,
+    'mr-IN': `${afterFood ? 'जेवणानंतर' : 'जेवणापूर्वी'}, ${count} ${shape === 'capsule' ? 'कॅप्सूल' : 'गोळी'} घ्या.`,
+    'bn-IN': `${afterFood ? 'খাবারের পর' : 'খাবারের আগে'}, ${count}টি ${shape === 'capsule' ? 'ক্যাপসুল' : 'ট্যাবলেট'} খান।`,
+    'gu-IN': `${afterFood ? 'જમ્યા પછી' : 'જમ્યા પહેલાં'}, ${count} ${shape === 'capsule' ? 'કેપ્સ્યુલ' : 'ગોળી'} લો.`,
+    'pa-IN': `${afterFood ? 'ਖਾਣੇ ਤੋਂ ਬਾਅਦ' : 'ਖਾਣੇ ਤੋਂ ਪਹਿਲਾਂ'}, ${count} ${shape === 'capsule' ? 'ਕੈਪਸੂਲ' : 'ਗੋਲੀ'} ਲਓ।`,
   };
 }
 
@@ -724,7 +821,6 @@ export default function PillLensApp() {
   const [sendingAlertKey, setSendingAlertKey] = useState<string | null>(null);
   const [alertFeedbackMsg, setAlertFeedbackMsg] = useState<string | null>(null);
 
-  // Clock tick so 1-hour lock updates live every 30s
   const [, setClockTick] = useState<number>(0);
 
   const [todayKey, setTodayKey] = useState<string>('');
@@ -761,7 +857,7 @@ export default function PillLensApp() {
   const [isDemoUrl, setIsDemoUrl] = useState(false);
   const [graceOverride, setGraceOverride] = useState<number | null>(null);
 
-  const t = UI_TRANSLATIONS[session ? lang : selectedLang];
+  const t = UI_TRANSLATIONS[session ? lang : selectedLang] || EN_STRINGS;
 
   useEffect(() => {
     try {
@@ -951,44 +1047,52 @@ export default function PillLensApp() {
     return () => unsub();
   }, [session]);
 
-  // Realtime sync of family account settings + incoming Caregiver->Patient alerts
+  // Realtime sync of family account settings + incoming Caregiver->Patient alerts (queries by userPhone so ID mismatch can never block it)
   useEffect(() => {
     if (!session) return;
-    const familyDocId = resolveFamilyId(session.account);
+    const cleanPatientPhone = normalizePhone(session.account.userPhone);
+    const qAccount = query(
+      collection(db, 'family_accounts'),
+      where('userPhone', '==', cleanPatientPhone)
+    );
+
     const unsub = onSnapshot(
-      doc(db, 'family_accounts', familyDocId),
-      (docSnap) => {
-        if (!docSnap.exists()) return;
-        const data = docSnap.data() as Partial<FamilyAccount>;
+      qAccount,
+      (snapshot) => {
+        if (snapshot.empty) return;
 
-        // If Patient Portal is open and Caregiver sent a fresh alert within the last 2 minutes, ring alarm immediately
-        if (
-          session.role === 'patient' &&
-          data.latestPatientAlert &&
-          data.latestPatientAlert.id !== handledAlertIdRef.current &&
-          Date.now() - data.latestPatientAlert.sentAtMs < 120000
-        ) {
-          handledAlertIdRef.current = data.latestPatientAlert.id;
-          setPushBanner({
-            title: data.latestPatientAlert.title,
-            body: data.latestPatientAlert.body,
+        for (const docSnap of snapshot.docs) {
+          const data = { id: docSnap.id, ...docSnap.data() } as FamilyAccount;
+
+          if (
+            session.role === 'patient' &&
+            data.latestPatientAlert &&
+            data.latestPatientAlert.id !== handledAlertIdRef.current &&
+            Date.now() - data.latestPatientAlert.sentAtMs < 180000
+          ) {
+            handledAlertIdRef.current = data.latestPatientAlert.id;
+            setPushBanner({
+              title: data.latestPatientAlert.title,
+              body: data.latestPatientAlert.body,
+            });
+            setAlarmSlot(data.latestPatientAlert.slot);
+          }
+
+          setSession((prev) => {
+            if (!prev) return prev;
+            const updatedAcc = { ...prev.account, ...data };
+            const updatedSess = { ...prev, account: updatedAcc };
+            localStorage.setItem(ACCOUNT_STORAGE_KEY, JSON.stringify(updatedAcc));
+            localStorage.setItem(SESSION_STORAGE_KEY, JSON.stringify(updatedSess));
+            return updatedSess;
           });
-          setAlarmSlot(data.latestPatientAlert.slot);
         }
-
-        setSession((prev) => {
-          if (!prev) return prev;
-          const updatedAcc = { ...prev.account, ...data };
-          const updatedSess = { ...prev, account: updatedAcc };
-          localStorage.setItem(ACCOUNT_STORAGE_KEY, JSON.stringify(updatedAcc));
-          localStorage.setItem(SESSION_STORAGE_KEY, JSON.stringify(updatedSess));
-          return updatedSess;
-        });
       },
       () => {}
     );
+
     return () => unsub();
-  }, [session?.account.userPhone, session?.account.caretakerPhone, session?.role]);
+  }, [session?.account.userPhone, session?.role]);
 
   useEffect(() => {
     if (!session || session.role !== 'caregiver') return;
@@ -1085,12 +1189,17 @@ export default function PillLensApp() {
         ? Intl.DateTimeFormat().resolvedOptions().timeZone || DEFAULT_TIMEZONE
         : DEFAULT_TIMEZONE;
 
+    const cleanUserPhone = normalizePhone(userPhone);
+    const cleanCarePhone = normalizePhone(caretakerPhone);
+    const deterministicId = `family_${cleanUserPhone}_${cleanCarePhone}`;
+
     const newAccount: FamilyAccount = {
+      id: deterministicId,
       patientName: name.trim(),
       age: age.trim(),
-      userPhone: normalizePhone(userPhone),
+      userPhone: cleanUserPhone,
       patientPassword: patientPassword.trim(),
-      caretakerPhone: normalizePhone(caretakerPhone),
+      caretakerPhone: cleanCarePhone,
       caregiverPassword: caregiverPassword.trim(),
       language: selectedLang,
       slotTimes: DEFAULT_SLOT_TIMES,
@@ -1100,14 +1209,14 @@ export default function PillLensApp() {
 
     setAuthLoading(true);
     try {
-      const docRef = await addDoc(collection(db, 'family_accounts'), {
-        ...newAccount,
-        createdAt: serverTimestamp(),
-      }).catch(() => null);
-
-      if (docRef) {
-        newAccount.id = docRef.id;
-      }
+      await setDoc(
+        doc(db, 'family_accounts', deterministicId),
+        {
+          ...newAccount,
+          createdAt: serverTimestamp(),
+        },
+        { merge: true }
+      ).catch(() => null);
 
       const newSession: ActiveSession = { role: portalRole, account: newAccount };
       localStorage.setItem(ACCOUNT_STORAGE_KEY, JSON.stringify(newAccount));
@@ -1136,6 +1245,29 @@ export default function PillLensApp() {
 
     setAuthLoading(true);
     try {
+      const phoneField = portalRole === 'patient' ? 'userPhone' : 'caretakerPhone';
+      const passField = portalRole === 'patient' ? 'patientPassword' : 'caregiverPassword';
+      const q = query(
+        collection(db, 'family_accounts'),
+        where(phoneField, '==', cleanPhone),
+        where(passField, '==', cleanPass)
+      );
+      const snap = await getDocs(q);
+
+      if (!snap.empty) {
+        const matchedDoc = snap.docs[0];
+        const accountData = { id: matchedDoc.id, ...matchedDoc.data() } as FamilyAccount;
+        const newSession: ActiveSession = { role: portalRole, account: accountData };
+        localStorage.setItem(ACCOUNT_STORAGE_KEY, JSON.stringify(accountData));
+        localStorage.setItem(SESSION_STORAGE_KEY, JSON.stringify(newSession));
+        setSavedAccount(accountData);
+        setLang(accountData.language || 'en-IN');
+        setSlotTimesInput({ ...DEFAULT_SLOT_TIMES, ...(accountData.slotTimes || {}) });
+        setGraceInput(accountData.graceMinutes ?? DEFAULT_GRACE_MINUTES);
+        setSession(newSession);
+        return;
+      }
+
       if (savedAccount) {
         const expectedPhone =
           portalRole === 'patient'
@@ -1157,30 +1289,8 @@ export default function PillLensApp() {
         }
       }
 
-      const phoneField = portalRole === 'patient' ? 'userPhone' : 'caretakerPhone';
-      const passField = portalRole === 'patient' ? 'patientPassword' : 'caregiverPassword';
-      const q = query(
-        collection(db, 'family_accounts'),
-        where(phoneField, '==', cleanPhone),
-        where(passField, '==', cleanPass)
-      );
-      const snap = await getDocs(q);
-
-      if (!snap.empty) {
-        const matchedDoc = snap.docs[0];
-        const accountData = { id: matchedDoc.id, ...matchedDoc.data() } as FamilyAccount;
-        const newSession: ActiveSession = { role: portalRole, account: accountData };
-        localStorage.setItem(ACCOUNT_STORAGE_KEY, JSON.stringify(accountData));
-        localStorage.setItem(SESSION_STORAGE_KEY, JSON.stringify(newSession));
-        setSavedAccount(accountData);
-        setLang(accountData.language || 'en-IN');
-        setSlotTimesInput({ ...DEFAULT_SLOT_TIMES, ...(accountData.slotTimes || {}) });
-        setGraceInput(accountData.graceMinutes ?? DEFAULT_GRACE_MINUTES);
-        setSession(newSession);
-      } else {
-        const roleLabel = portalRole === 'patient' ? 'Patient' : 'Caregiver';
-        setAuthError(`Invalid ${roleLabel} phone number or password.`);
-      }
+      const roleLabel = portalRole === 'patient' ? 'Patient' : 'Caregiver';
+      setAuthError(`Invalid ${roleLabel} phone number or password.`);
     } catch {
       setAuthError('Unable to verify credentials. Check your connection or details.');
     } finally {
@@ -1251,22 +1361,58 @@ export default function PillLensApp() {
     const key = buttonKey || `${slot}_${drugName || 'all'}`;
     setSendingAlertKey(key);
     setAlertFeedbackMsg(null);
+
+    const familyId = resolveFamilyId(session.account);
+    const effectiveSlots = session.account.slotTimes || DEFAULT_SLOT_TIMES;
+    const timeLabel = getScheduledTimeLabel(slot, effectiveSlots);
+    const title = 'PillLens · Caregiver Alert';
+    const alertBody = drugName
+      ? `${session.account.patientName}, please take ${drugName} (${slot} dose scheduled for ${timeLabel}).`
+      : `${session.account.patientName}, it is time for your ${slot} medicines (${timeLabel}).`;
+
     try {
+      await setDoc(
+        doc(db, 'family_accounts', familyId),
+        {
+          userPhone: normalizePhone(session.account.userPhone),
+          caretakerPhone: normalizePhone(session.account.caretakerPhone),
+          patientName: session.account.patientName,
+          latestPatientAlert: {
+            id: `alert_${Date.now()}`,
+            slot,
+            drugName: drugName || '',
+            title,
+            body: alertBody,
+            sentAtMs: Date.now(),
+          },
+        },
+        { merge: true }
+      ).catch(() => {});
+
       const res = await fetch('/api/notify-patient', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
-          familyId: resolveFamilyId(session.account),
+          familyId,
+          userPhone: normalizePhone(session.account.userPhone),
           slot,
           drugName,
         }),
       });
+
+      const data = await res.json().catch(() => ({}));
       if (res.ok) {
         setAlertFeedbackMsg(
-          drugName ? `${t.alertSentSuccess} (${drugName})` : t.alertSentSuccess
+          `${t.alertSentSuccess}${drugName ? ` (${drugName})` : ''} · Push sent: ${data.sent ?? 0}`
         );
-        setTimeout(() => setAlertFeedbackMsg(null), 3500);
+      } else {
+        setAlertFeedbackMsg(`In-app alert sent (Push status: ${data.error || res.status})`);
       }
+      setTimeout(() => setAlertFeedbackMsg(null), 4000);
+    } catch (err: unknown) {
+      setAlertFeedbackMsg(
+        `Alert error: ${err instanceof Error ? err.message : 'Network error'}`
+      );
     } finally {
       setSendingAlertKey(null);
     }
@@ -1280,7 +1426,14 @@ export default function PillLensApp() {
           : slot === 'afternoon'
           ? t.afternoonPrefix
           : t.nightPrefix;
-      const baseScript = med.audioScripts?.[lang] || med.audioScripts?.['en-IN'] || med.drugName;
+      const fallbackScripts = buildLocalizedScripts(
+        med.dosageCount,
+        med.colorCategory,
+        med.shape,
+        med.afterFood
+      );
+      const baseScript =
+        med.audioScripts?.[lang] || fallbackScripts[lang] || med.audioScripts?.['en-IN'] || med.drugName;
       return `${slotPrefix} ${baseScript}`;
     },
     [lang, t.afternoonPrefix, t.morningPrefix, t.nightPrefix]
@@ -1377,7 +1530,6 @@ export default function PillLensApp() {
       const tz = session?.account.timezone || DEFAULT_TIMEZONE;
       const slots = session?.account.slotTimes || DEFAULT_SLOT_TIMES;
 
-      // Enforce 1-hour status edit cutoff after scheduled slot time
       if (!options?.bypassLock && isSlotStatusLocked(slot, effectiveDate, slots, tz)) {
         return;
       }
@@ -1442,7 +1594,6 @@ export default function PillLensApp() {
     [selectedDateKey, session, triggerCaregiverAlert]
   );
 
-  // 30-second timer for Patient Portal alarm + 1-hour lock refresh
   useEffect(() => {
     if (!session) return;
 
@@ -1770,13 +1921,6 @@ export default function PillLensApp() {
     );
   };
 
-  const LANGUAGE_OPTIONS = [
-    { code: 'en-IN' as SupportedLang, native: 'English', sub: 'EN' },
-    { code: 'ta-IN' as SupportedLang, native: 'தமிழ்', sub: 'Tamil' },
-    { code: 'hi-IN' as SupportedLang, native: 'हिंदी', sub: 'Hindi' },
-    { code: 'te-IN' as SupportedLang, native: 'తెలుగు', sub: 'Telugu' },
-  ];
-
   const renderAdherenceCalendar = () => (
     <div className="flex flex-col gap-5">
       <div className="rounded-2xl border-2 border-neutral-900 bg-white p-5 shadow-[4px_4px_0px_0px_#111827]">
@@ -1928,21 +2072,20 @@ export default function PillLensApp() {
               <Lock className="h-3.5 w-3.5 text-amber-400" /> PillLens
             </span>
 
-            <div className="flex items-center gap-1 rounded-xl border border-neutral-300 bg-[#FAF9F6] p-1">
-              {LANGUAGE_OPTIONS.map((item) => (
-                <button
-                  type="button"
-                  key={item.code}
-                  onClick={() => handleLanguageSwitch(item.code)}
-                  className={`rounded-lg px-2.5 py-1 text-xs font-bold transition ${
-                    selectedLang === item.code
-                      ? 'bg-neutral-900 text-white'
-                      : 'text-neutral-700 hover:bg-neutral-200'
-                  }`}
-                >
-                  {item.native}
-                </button>
-              ))}
+            <div className="flex items-center gap-2 rounded-xl border-2 border-neutral-300 bg-[#FAF9F6] px-3 py-1.5">
+              <Languages className="h-4 w-4 text-[#EA580C]" />
+              <select
+                aria-label={t.selectLanguage}
+                value={selectedLang}
+                onChange={(e) => handleLanguageSwitch(e.target.value as SupportedLang)}
+                className="bg-transparent text-xs font-black text-neutral-950 outline-none"
+              >
+                {LANGUAGE_OPTIONS.map((item) => (
+                  <option key={item.code} value={item.code}>
+                    {item.native} ({item.sub})
+                  </option>
+                ))}
+              </select>
             </div>
           </div>
 
@@ -2164,7 +2307,7 @@ export default function PillLensApp() {
                 <label className="mb-1.5 flex items-center gap-2 text-xs font-bold uppercase tracking-wider text-neutral-700">
                   <Languages className="h-3.5 w-3.5 text-neutral-900" /> {t.selectLanguage}
                 </label>
-                <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-4">
+                <div className="grid grid-cols-2 gap-2 sm:grid-cols-5">
                   {LANGUAGE_OPTIONS.map((item) => {
                     const active = selectedLang === item.code;
                     return (
@@ -2172,13 +2315,13 @@ export default function PillLensApp() {
                         type="button"
                         key={item.code}
                         onClick={() => handleLanguageSwitch(item.code)}
-                        className={`flex flex-col items-center justify-center rounded-xl border-2 py-2.5 transition ${
+                        className={`flex flex-col items-center justify-center rounded-xl border-2 py-2 transition ${
                           active
                             ? 'border-neutral-900 bg-neutral-900 text-white'
                             : 'border-neutral-300 bg-[#FAF9F6] text-neutral-800 hover:border-neutral-900'
                         }`}
                       >
-                        <span className="text-sm font-black">{item.native}</span>
+                        <span className="text-xs font-black">{item.native}</span>
                         <span
                           className={`text-[10px] font-semibold ${
                             active ? 'text-neutral-300' : 'text-neutral-500'
@@ -2232,7 +2375,6 @@ export default function PillLensApp() {
     effectiveTimezone
   );
 
-  // Medicines in the Caregiver's selected alert slot or overdue today
   const alertSlotMeds = medications.filter((m) => m.slots.includes(alertTargetSlot));
 
   return (
@@ -2317,20 +2459,21 @@ export default function PillLensApp() {
               <span>{t.callCaretaker}</span>
             </a>
 
-            <div className="flex items-center gap-1 rounded-xl border-2 border-neutral-200 bg-neutral-100 p-1">
-              {LANGUAGE_OPTIONS.map((item) => (
-                <button
-                  key={item.code}
-                  onClick={() => handleLanguageSwitch(item.code)}
-                  className={`rounded-lg px-3 py-1.5 text-sm font-bold transition ${
-                    lang === item.code
-                      ? 'bg-neutral-900 text-white'
-                      : 'text-neutral-700 hover:bg-neutral-200'
-                  }`}
-                >
-                  {item.native}
-                </button>
-              ))}
+            {/* Regional Language Dropdown (10 Indian Languages) */}
+            <div className="flex items-center gap-2 rounded-xl border-2 border-neutral-900 bg-neutral-100 px-3 py-1.5">
+              <Languages className="h-4 w-4 text-[#EA580C]" />
+              <select
+                aria-label={t.selectLanguage}
+                value={lang}
+                onChange={(e) => handleLanguageSwitch(e.target.value as SupportedLang)}
+                className="bg-transparent text-sm font-black text-neutral-950 outline-none"
+              >
+                {LANGUAGE_OPTIONS.map((item) => (
+                  <option key={item.code} value={item.code}>
+                    {item.native} ({item.sub})
+                  </option>
+                ))}
+              </select>
             </div>
 
             <button
@@ -2901,7 +3044,7 @@ export default function PillLensApp() {
                 </div>
               </div>
 
-              {/* Send Alert to Patient Card (for overdue/passed or any scheduled medicines) */}
+              {/* Send Alert to Patient Card */}
               <div className="rounded-2xl border-2 border-neutral-900 bg-white p-5 shadow-[4px_4px_0px_0px_#111827]">
                 <div className="mb-3 flex items-center justify-between">
                   <h2 className="flex items-center gap-2 text-sm font-black text-neutral-950">

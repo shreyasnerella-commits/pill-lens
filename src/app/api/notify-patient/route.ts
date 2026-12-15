@@ -9,10 +9,12 @@ export async function POST(req: NextRequest) {
     const body = await req.json();
     const {
       familyId,
+      userPhone,
       slot,
       drugName,
     }: {
       familyId?: string;
+      userPhone?: string;
       slot?: TimeSlot;
       drugName?: string;
     } = body || {};
@@ -22,54 +24,77 @@ export async function POST(req: NextRequest) {
     }
 
     const db = getAdminDb();
-    const familyRef = db.collection('family_accounts').doc(familyId);
-    const familySnap = await familyRef.get();
-    const family = familySnap.exists ? familySnap.data()! : {};
+    let familyRef = db.collection('family_accounts').doc(familyId);
+    let familySnap = await familyRef.get();
 
+    // Fallback lookup by patient phone number if deterministic ID was passed
+    if (!familySnap.exists && userPhone) {
+      const byPhoneSnap = await db
+        .collection('family_accounts')
+        .where('userPhone', '==', userPhone)
+        .limit(1)
+        .get();
+      if (!byPhoneSnap.empty) {
+        familyRef = byPhoneSnap.docs[0].ref;
+        familySnap = byPhoneSnap.docs[0];
+      }
+    }
+
+    const family = familySnap.exists ? familySnap.data()! : {};
     const patientName: string = family.patientName || 'Patient';
     const slotTimes = { ...DEFAULT_SLOT_TIMES, ...(family.slotTimes || {}) };
     const timeLabel = getScheduledTimeLabel(slot, slotTimes);
     const alertId = `alert_${Date.now()}`;
 
-    const title = `PillLens · Caregiver Alert`;
+    const title = 'PillLens · Caregiver Alert';
     const alertBody = drugName
       ? `${patientName}, please take ${drugName} (${slot} dose scheduled for ${timeLabel}).`
       : `${patientName}, it is time for your ${slot} medicines (${timeLabel}).`;
 
-    // Trigger realtime in-app alarm if the Patient Portal is currently open
-    await familyRef.set(
-      {
-        latestPatientAlert: {
-          id: alertId,
-          slot,
-          drugName: drugName || '',
-          title,
-          body: alertBody,
-          timezone: family.timezone || DEFAULT_TIMEZONE,
-          sentAtMs: Date.now(),
-        },
-        updatedAt: FieldValue.serverTimestamp(),
+    // Write realtime in-app alarm trigger to both the resolved doc and deterministic doc
+    const alertPayload = {
+      latestPatientAlert: {
+        id: alertId,
+        slot,
+        drugName: drugName || '',
+        title,
+        body: alertBody,
+        timezone: family.timezone || DEFAULT_TIMEZONE,
+        sentAtMs: Date.now(),
       },
-      { merge: true }
-    );
+      updatedAt: FieldValue.serverTimestamp(),
+    };
 
-    // Send Web Push notification to all registered Patient devices
-    const devicesSnap = await familyRef
-      .collection('devices')
-      .where('role', '==', 'patient')
-      .get();
+    await familyRef.set(alertPayload, { merge: true });
+    if (familyRef.id !== familyId) {
+      await db.collection('family_accounts').doc(familyId).set(alertPayload, { merge: true });
+    }
 
-    if (devicesSnap.empty) {
+    // Collect Patient FCM tokens from both doc refs (deduplicated)
+    const tokenSet = new Set<string>();
+    const refsToCheck = [familyRef];
+    if (familyRef.id !== familyId) {
+      refsToCheck.push(db.collection('family_accounts').doc(familyId));
+    }
+
+    for (const ref of refsToCheck) {
+      const devicesSnap = await ref.collection('devices').where('role', '==', 'patient').get();
+      for (const d of devicesSnap.docs) {
+        tokenSet.add(d.id);
+      }
+    }
+
+    if (tokenSet.size === 0) {
       return NextResponse.json({ ok: true, sent: 0, inAppTriggered: true });
     }
 
     const messaging = getAdminMessaging();
     let sent = 0;
 
-    for (const deviceDoc of devicesSnap.docs) {
+    for (const token of tokenSet) {
       try {
         await messaging.send({
-          token: deviceDoc.id,
+          token,
           notification: { title, body: alertBody },
           data: { title, body: alertBody, role: 'patient', slot },
         });
@@ -81,7 +106,9 @@ export async function POST(req: NextRequest) {
           code.includes('invalid-registration-token') ||
           code.includes('invalid-argument')
         ) {
-          await deviceDoc.ref.delete().catch(() => {});
+          for (const ref of refsToCheck) {
+            await ref.collection('devices').doc(token).delete().catch(() => {});
+          }
         }
       }
     }
