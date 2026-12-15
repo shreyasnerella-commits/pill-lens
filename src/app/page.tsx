@@ -37,6 +37,7 @@ import {
   Clock,
   FileCheck2,
   WifiOff,
+  Send,
 } from 'lucide-react';
 import {
   collection,
@@ -57,6 +58,7 @@ import {
   DEFAULT_GRACE_MINUTES,
   DEFAULT_SLOT_TIMES,
   DEFAULT_TIMEZONE,
+  getScheduledSlotMinutes,
   getScheduledTimeLabel,
   getZonedNowParts,
   isDoseDue,
@@ -83,6 +85,15 @@ import {
 
 type PortalRole = 'patient' | 'caregiver';
 
+interface CaregiverPatientAlert {
+  id: string;
+  slot: TimeSlot;
+  drugName?: string;
+  title: string;
+  body: string;
+  sentAtMs: number;
+}
+
 interface FamilyAccount {
   id?: string;
   patientName: string;
@@ -96,6 +107,7 @@ interface FamilyAccount {
   graceMinutes?: number;
   timezone?: string;
   safetyReport?: SafetyReport;
+  latestPatientAlert?: CaregiverPatientAlert;
 }
 
 interface ActiveSession {
@@ -121,6 +133,7 @@ type DoseHistoryByDate = Record<string, Record<string, DoseStatusRecord>>;
 const ACCOUNT_STORAGE_KEY = 'pill_lens_family_account_v2';
 const SESSION_STORAGE_KEY = 'pill_lens_active_session_v2';
 const DOSE_HISTORY_STORAGE_KEY = 'pill_lens_dose_history_v2';
+const LOCK_WINDOW_MINUTES = 60;
 
 const PILL_COLORS: {
   category: MedicationItem['colorCategory'];
@@ -172,6 +185,7 @@ const UI_TRANSLATIONS: Record<
     takenBadge: string;
     missedBadge: string;
     pendingBadge: string;
+    lockedWindowBadge: string;
     missedLogTitle: string;
     noMissedToday: string;
     calendarTitle: string;
@@ -194,6 +208,11 @@ const UI_TRANSLATIONS: Record<
     doseTimesTitle: string;
     graceMinutesLabel: string;
     saveTimesBtn: string;
+    sendPatientAlertTitle: string;
+    sendAlertBtn: string;
+    sendingAlert: string;
+    alertSentSuccess: string;
+    overdueLabel: string;
     cameraErrorMsg: string;
     turnOnReminders: string;
     turnOnAlerts: string;
@@ -252,6 +271,7 @@ const UI_TRANSLATIONS: Record<
     takenBadge: 'Taken',
     missedBadge: 'Not Taken',
     pendingBadge: 'Pending',
+    lockedWindowBadge: 'Locked (1h window ended)',
     missedLogTitle: 'Missed Medicines Today',
     noMissedToday: 'No missed medicines today.',
     calendarTitle: 'Dose Calendar',
@@ -274,6 +294,11 @@ const UI_TRANSLATIONS: Record<
     doseTimesTitle: 'Dose Times',
     graceMinutesLabel: 'Alert delay (minutes)',
     saveTimesBtn: 'Save Times',
+    sendPatientAlertTitle: 'Send Alert to Patient',
+    sendAlertBtn: 'Send Alert',
+    sendingAlert: 'Sending...',
+    alertSentSuccess: 'Alert sent to patient!',
+    overdueLabel: 'Time passed',
     cameraErrorMsg: 'Camera unavailable. Please allow camera access in browser settings.',
     turnOnReminders: 'Turn on reminders',
     turnOnAlerts: 'Turn on alerts',
@@ -331,6 +356,7 @@ const UI_TRANSLATIONS: Record<
     takenBadge: 'சாப்பிட்டாயிற்று',
     missedBadge: 'சாப்பிடவில்லை',
     pendingBadge: 'நிலுவையில்',
+    lockedWindowBadge: 'நேரம் முடிந்தது (1 மணி நேரம்)',
     missedLogTitle: 'இன்று தவறவிட்ட மருந்துகள்',
     noMissedToday: 'இன்று எந்த மருந்தும் தவறவிடவில்லை.',
     calendarTitle: 'மருந்து நாட்காட்டி',
@@ -353,6 +379,11 @@ const UI_TRANSLATIONS: Record<
     doseTimesTitle: 'மருந்து நேரங்கள்',
     graceMinutesLabel: 'தாமத நேரம் (நிமிடங்கள்)',
     saveTimesBtn: 'நேரத்தை சேமி',
+    sendPatientAlertTitle: 'நோயாளிக்கு எச்சரிக்கை அனுப்பு',
+    sendAlertBtn: 'அலர்ட் அனுப்பு',
+    sendingAlert: 'அனுப்புகிறது...',
+    alertSentSuccess: 'அலர்ட் அனுப்பப்பட்டது!',
+    overdueLabel: 'நேரம் கடந்துவிட்டது',
     cameraErrorMsg: 'கேமரா இயங்கவில்லை. கேமரா அனுமதியை வழங்கவும்.',
     turnOnReminders: 'நினைவூட்டல் இயக்கு',
     turnOnAlerts: 'எச்சரிக்கை இயக்கு',
@@ -410,6 +441,7 @@ const UI_TRANSLATIONS: Record<
     takenBadge: 'ले लिया गया',
     missedBadge: 'नहीं लिया',
     pendingBadge: 'बाकी है',
+    lockedWindowBadge: 'लॉक (1 घंटा समाप्त)',
     missedLogTitle: 'आज छूटी हुई दवाइयाँ',
     noMissedToday: 'आज कोई दवा नहीं छूटी है।',
     calendarTitle: 'दवा कैलेंडर',
@@ -432,6 +464,11 @@ const UI_TRANSLATIONS: Record<
     doseTimesTitle: 'दवा का समय',
     graceMinutesLabel: 'अलर्ट देरी (मिनट)',
     saveTimesBtn: 'समय सहेजें',
+    sendPatientAlertTitle: 'मरीज़ को अलर्ट भेजें',
+    sendAlertBtn: 'अलर्ट भेजें',
+    sendingAlert: 'भेजा जा रहा है...',
+    alertSentSuccess: 'मरीज़ को अलर्ट भेजा गया!',
+    overdueLabel: 'समय बीत चुका है',
     cameraErrorMsg: 'कैमरा उपलब्ध नहीं है। कृपया कैमरा अनुमति दें।',
     turnOnReminders: 'रिमाइंडर चालू करें',
     turnOnAlerts: 'अलर्ट चालू करें',
@@ -489,6 +526,7 @@ const UI_TRANSLATIONS: Record<
     takenBadge: 'వేసుకున్నారు',
     missedBadge: 'వేసుకోలేదు',
     pendingBadge: 'వేసుకోవాల్సి ఉంది',
+    lockedWindowBadge: 'లాక్ చేయబడింది (1 గంట ముగిసింది)',
     missedLogTitle: 'ఈరోజు మిస్ అయిన మందులు',
     noMissedToday: 'ఈరోజు ఏ మందులు మిస్ అవ్వలేదు.',
     calendarTitle: 'మందుల క్యాలెండర్',
@@ -511,6 +549,11 @@ const UI_TRANSLATIONS: Record<
     doseTimesTitle: 'మందుల సమయాలు',
     graceMinutesLabel: 'అలర్ట్ ఆలస్యం (నిమిషాలు)',
     saveTimesBtn: 'సమయాలు సేవ్ చేయండి',
+    sendPatientAlertTitle: 'రోగికి అలర్ట్ పంపండి',
+    sendAlertBtn: 'అలర్ట్ పంపండి',
+    sendingAlert: 'పంపుతోంది...',
+    alertSentSuccess: 'రోగికి అలర్ట్ పంపబడింది!',
+    overdueLabel: 'సమయం దాటింది',
     cameraErrorMsg: 'కెమెరా అందుబాటులో లేదు. కెమెరా అనుమతి ఇవ్వండి.',
     turnOnReminders: 'రిమైండర్లు ఆన్ చేయండి',
     turnOnAlerts: 'అలర్ట్‌లు ఆన్ చేయండి',
@@ -623,6 +666,21 @@ function buildLocalizedScripts(
   };
 }
 
+function isSlotStatusLocked(
+  slot: TimeSlot,
+  targetDateKey: string,
+  slotTimes: SlotTimes,
+  timeZone: string
+): boolean {
+  if (!targetDateKey) return false;
+  const zonedNow = getZonedNowParts(timeZone);
+  if (targetDateKey < zonedNow.dateKey) return true;
+  if (targetDateKey > zonedNow.dateKey) return false;
+
+  const scheduledMins = getScheduledSlotMinutes(slot, slotTimes);
+  return zonedNow.minutesSinceMidnight > scheduledMins + LOCK_WINDOW_MINUTES;
+}
+
 export default function PillLensApp() {
   const [session, setSession] = useState<ActiveSession | null>(null);
   const [savedAccount, setSavedAccount] = useState<FamilyAccount | null>(null);
@@ -659,6 +717,15 @@ export default function PillLensApp() {
   const [pushBanner, setPushBanner] = useState<{ title: string; body: string } | null>(null);
   const [alarmSlot, setAlarmSlot] = useState<TimeSlot | null>(null);
   const [dismissedAlarmKeys, setDismissedAlarmKeys] = useState<Record<string, boolean>>({});
+  const handledAlertIdRef = useRef<string | null>(null);
+
+  // Caregiver manual alert state
+  const [alertTargetSlot, setAlertTargetSlot] = useState<TimeSlot>('morning');
+  const [sendingAlertKey, setSendingAlertKey] = useState<string | null>(null);
+  const [alertFeedbackMsg, setAlertFeedbackMsg] = useState<string | null>(null);
+
+  // Clock tick so 1-hour lock updates live every 30s
+  const [, setClockTick] = useState<number>(0);
 
   const [todayKey, setTodayKey] = useState<string>('');
   const [selectedDateKey, setSelectedDateKey] = useState<string>('');
@@ -884,13 +951,31 @@ export default function PillLensApp() {
     return () => unsub();
   }, [session]);
 
+  // Realtime sync of family account settings + incoming Caregiver->Patient alerts
   useEffect(() => {
-    if (!session?.account.id) return;
+    if (!session) return;
+    const familyDocId = resolveFamilyId(session.account);
     const unsub = onSnapshot(
-      doc(db, 'family_accounts', session.account.id),
+      doc(db, 'family_accounts', familyDocId),
       (docSnap) => {
         if (!docSnap.exists()) return;
         const data = docSnap.data() as Partial<FamilyAccount>;
+
+        // If Patient Portal is open and Caregiver sent a fresh alert within the last 2 minutes, ring alarm immediately
+        if (
+          session.role === 'patient' &&
+          data.latestPatientAlert &&
+          data.latestPatientAlert.id !== handledAlertIdRef.current &&
+          Date.now() - data.latestPatientAlert.sentAtMs < 120000
+        ) {
+          handledAlertIdRef.current = data.latestPatientAlert.id;
+          setPushBanner({
+            title: data.latestPatientAlert.title,
+            body: data.latestPatientAlert.body,
+          });
+          setAlarmSlot(data.latestPatientAlert.slot);
+        }
+
         setSession((prev) => {
           if (!prev) return prev;
           const updatedAcc = { ...prev.account, ...data };
@@ -903,7 +988,7 @@ export default function PillLensApp() {
       () => {}
     );
     return () => unsub();
-  }, [session?.account.id]);
+  }, [session?.account.userPhone, session?.account.caretakerPhone, session?.role]);
 
   useEffect(() => {
     if (!session || session.role !== 'caregiver') return;
@@ -1144,20 +1229,46 @@ export default function PillLensApp() {
       localStorage.setItem(ACCOUNT_STORAGE_KEY, JSON.stringify(updatedAccount));
       localStorage.setItem(SESSION_STORAGE_KEY, JSON.stringify(updatedSession));
 
-      if (session.account.id) {
-        await setDoc(
-          doc(db, 'family_accounts', session.account.id),
-          {
-            slotTimes: updatedAccount.slotTimes,
-            graceMinutes: updatedAccount.graceMinutes,
-          },
-          { merge: true }
-        ).catch(() => {});
-      }
+      const familyDocId = resolveFamilyId(session.account);
+      await setDoc(
+        doc(db, 'family_accounts', familyDocId),
+        {
+          slotTimes: updatedAccount.slotTimes,
+          graceMinutes: updatedAccount.graceMinutes,
+        },
+        { merge: true }
+      ).catch(() => {});
+
       setTimesSavedBadge(true);
       setTimeout(() => setTimesSavedBadge(false), 2000);
     } finally {
       setSavingTimes(false);
+    }
+  };
+
+  const handleSendAlertToPatient = async (slot: TimeSlot, drugName?: string, buttonKey?: string) => {
+    if (!session) return;
+    const key = buttonKey || `${slot}_${drugName || 'all'}`;
+    setSendingAlertKey(key);
+    setAlertFeedbackMsg(null);
+    try {
+      const res = await fetch('/api/notify-patient', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          familyId: resolveFamilyId(session.account),
+          slot,
+          drugName,
+        }),
+      });
+      if (res.ok) {
+        setAlertFeedbackMsg(
+          drugName ? `${t.alertSentSuccess} (${drugName})` : t.alertSentSuccess
+        );
+        setTimeout(() => setAlertFeedbackMsg(null), 3500);
+      }
+    } finally {
+      setSendingAlertKey(null);
     }
   };
 
@@ -1256,9 +1367,21 @@ export default function PillLensApp() {
       slot: TimeSlot,
       status: DoseStatus,
       targetDate: string = selectedDateKey,
-      options?: { verifiedBy?: VerificationMethod; confidence?: 'high' | 'medium' | 'low' }
+      options?: {
+        verifiedBy?: VerificationMethod;
+        confidence?: 'high' | 'medium' | 'low';
+        bypassLock?: boolean;
+      }
     ) => {
       const effectiveDate = targetDate || formatDateKey(new Date());
+      const tz = session?.account.timezone || DEFAULT_TIMEZONE;
+      const slots = session?.account.slotTimes || DEFAULT_SLOT_TIMES;
+
+      // Enforce 1-hour status edit cutoff after scheduled slot time
+      if (!options?.bypassLock && isSlotStatusLocked(slot, effectiveDate, slots, tz)) {
+        return;
+      }
+
       const nowMs = Date.now();
       const entryKey = `${med.id}_${slot}`;
       const verifiedBy: VerificationMethod = options?.verifiedBy || 'manual';
@@ -1319,10 +1442,14 @@ export default function PillLensApp() {
     [selectedDateKey, session, triggerCaregiverAlert]
   );
 
+  // 30-second timer for Patient Portal alarm + 1-hour lock refresh
   useEffect(() => {
-    if (!session || session.role !== 'patient') return;
+    if (!session) return;
 
-    const checkDueAlarm = () => {
+    const runMinuteCheck = () => {
+      setClockTick(Date.now());
+      if (session.role !== 'patient') return;
+
       const tz = session.account.timezone || DEFAULT_TIMEZONE;
       const slots = session.account.slotTimes || DEFAULT_SLOT_TIMES;
       const zonedNow = getZonedNowParts(tz);
@@ -1343,12 +1470,16 @@ export default function PillLensApp() {
       }
     };
 
-    checkDueAlarm();
-    const timer = setInterval(checkDueAlarm, 30000);
+    runMinuteCheck();
+    const timer = setInterval(runMinuteCheck, 30000);
     return () => clearInterval(timer);
   }, [session, medications, doseHistory, dismissedAlarmKeys]);
 
   const openVerifier = async (med: MedicationItem) => {
+    const tz = session?.account.timezone || DEFAULT_TIMEZONE;
+    const slots = session?.account.slotTimes || DEFAULT_SLOT_TIMES;
+    if (isSlotStatusLocked(activeSlot, selectedDateKey, slots, tz)) return;
+
     const online = typeof navigator === 'undefined' ? true : navigator.onLine;
     setVerifyingMed(med);
     setVerifyMode(online ? 'strip' : 'color');
@@ -2090,9 +2221,19 @@ export default function PillLensApp() {
   /* ==================== AUTHENTICATED PORTAL WORKSPACE ==================== */
   const { role, account } = session;
   const effectiveSlotTimes = account.slotTimes || DEFAULT_SLOT_TIMES;
+  const effectiveTimezone = account.timezone || DEFAULT_TIMEZONE;
   const effectiveGrace =
     graceOverride !== null ? graceOverride : account.graceMinutes ?? DEFAULT_GRACE_MINUTES;
   const genericsMap = account.safetyReport?.genericsByDrug || {};
+  const isActiveSlotLocked = isSlotStatusLocked(
+    activeSlot,
+    selectedDateKey,
+    effectiveSlotTimes,
+    effectiveTimezone
+  );
+
+  // Medicines in the Caregiver's selected alert slot or overdue today
+  const alertSlotMeds = medications.filter((m) => m.slots.includes(alertTargetSlot));
 
   return (
     <main className="flex min-h-screen w-full flex-col bg-[#FAF9F6] text-neutral-900 selection:bg-[#EA580C] selection:text-white">
@@ -2309,10 +2450,17 @@ export default function PillLensApp() {
 
             {/* Center Feed (5 cols): Active Period Medicine Cards */}
             <section className="flex flex-col gap-5 lg:col-span-5">
-              <div className="flex items-center justify-between rounded-2xl border-2 border-neutral-900 bg-white px-5 py-3.5">
-                <h2 className="text-lg font-black text-neutral-950">
-                  {getSlotLabel(activeSlot)} ({slotMeds.length})
-                </h2>
+              <div className="flex flex-wrap items-center justify-between gap-2 rounded-2xl border-2 border-neutral-900 bg-white px-5 py-3.5">
+                <div>
+                  <h2 className="text-lg font-black text-neutral-950">
+                    {getSlotLabel(activeSlot)} ({slotMeds.length})
+                  </h2>
+                  {isActiveSlotLocked && (
+                    <span className="mt-0.5 inline-flex items-center gap-1 text-[11px] font-black text-neutral-500">
+                      <Lock className="h-3 w-3" /> {t.lockedWindowBadge}
+                    </span>
+                  )}
+                </div>
                 <button
                   onClick={() => speakAllForSlot(activeSlot)}
                   className="flex items-center gap-2 rounded-xl border-2 border-neutral-900 bg-amber-400 px-3.5 py-2 text-xs font-black text-neutral-950 transition hover:bg-amber-300"
@@ -2340,16 +2488,27 @@ export default function PillLensApp() {
                   >
                     <div className="mb-4 flex items-center justify-between gap-2">
                       <span className="text-base font-black text-neutral-950">{med.drugName}</span>
-                      {(isTaken || isMissed) && (
-                        <span
-                          className={`inline-flex items-center gap-1 rounded-lg px-2.5 py-1 text-xs font-black uppercase text-white ${
-                            isTaken ? 'bg-[#059669]' : 'bg-[#DC2626]'
-                          }`}
-                        >
-                          {isTaken ? <Check className="h-3.5 w-3.5" /> : <X className="h-3.5 w-3.5" />}
-                          {isTaken ? t.takenBadge : t.missedBadge}
-                        </span>
-                      )}
+                      <div className="flex items-center gap-1.5">
+                        {isActiveSlotLocked && (
+                          <span className="inline-flex items-center gap-1 rounded-lg border border-neutral-300 bg-neutral-100 px-2 py-1 text-[11px] font-black text-neutral-600">
+                            <Lock className="h-3 w-3" /> {t.lockedWindowBadge}
+                          </span>
+                        )}
+                        {(isTaken || isMissed) && (
+                          <span
+                            className={`inline-flex items-center gap-1 rounded-lg px-2.5 py-1 text-xs font-black uppercase text-white ${
+                              isTaken ? 'bg-[#059669]' : 'bg-[#DC2626]'
+                            }`}
+                          >
+                            {isTaken ? (
+                              <Check className="h-3.5 w-3.5" />
+                            ) : (
+                              <X className="h-3.5 w-3.5" />
+                            )}
+                            {isTaken ? t.takenBadge : t.missedBadge}
+                          </span>
+                        )}
+                      </div>
                     </div>
 
                     <div className="mb-4 flex items-center justify-between gap-3">
@@ -2393,7 +2552,8 @@ export default function PillLensApp() {
 
                       <button
                         onClick={() => openVerifier(med)}
-                        className="flex h-12 items-center justify-center gap-2 rounded-xl border-2 border-neutral-900 bg-[#EA580C] text-sm font-black text-white transition hover:bg-[#C2410C]"
+                        disabled={isActiveSlotLocked}
+                        className="flex h-12 items-center justify-center gap-2 rounded-xl border-2 border-neutral-900 bg-[#EA580C] text-sm font-black text-white transition hover:bg-[#C2410C] disabled:cursor-not-allowed disabled:border-neutral-300 disabled:bg-neutral-200 disabled:text-neutral-500"
                       >
                         <Camera className="h-4 w-4" />
                         <span>{t.verifyPill}</span>
@@ -2402,12 +2562,13 @@ export default function PillLensApp() {
 
                     <div className="grid grid-cols-2 gap-2.5">
                       <button
+                        disabled={isActiveSlotLocked}
                         onClick={() =>
                           recordDoseStatus(med, activeSlot, 'taken', selectedDateKey, {
                             verifiedBy: 'manual',
                           })
                         }
-                        className={`flex h-11 items-center justify-center gap-1.5 rounded-xl border-2 text-xs font-black transition ${
+                        className={`flex h-11 items-center justify-center gap-1.5 rounded-xl border-2 text-xs font-black transition disabled:cursor-not-allowed disabled:opacity-50 ${
                           isTaken
                             ? 'border-[#059669] bg-[#059669] text-white'
                             : 'border-neutral-300 bg-white text-neutral-800 hover:border-[#059669] hover:text-[#059669]'
@@ -2418,12 +2579,13 @@ export default function PillLensApp() {
                       </button>
 
                       <button
+                        disabled={isActiveSlotLocked}
                         onClick={() =>
                           recordDoseStatus(med, activeSlot, 'missed', selectedDateKey, {
                             verifiedBy: 'manual',
                           })
                         }
-                        className={`flex h-11 items-center justify-center gap-1.5 rounded-xl border-2 text-xs font-black transition ${
+                        className={`flex h-11 items-center justify-center gap-1.5 rounded-xl border-2 text-xs font-black transition disabled:cursor-not-allowed disabled:opacity-50 ${
                           isMissed
                             ? 'border-[#DC2626] bg-[#DC2626] text-white'
                             : 'border-neutral-300 bg-white text-neutral-800 hover:border-[#DC2626] hover:text-[#DC2626]'
@@ -2719,7 +2881,7 @@ export default function PillLensApp() {
               </form>
             </div>
 
-            {/* Center Column (4 cols): Patient Profile + Safety Checks + Missed Today + Active Medicines */}
+            {/* Center Column (4 cols): Patient Profile + Send Alert to Patient + Safety Checks + Missed Today + Active Medicines */}
             <div className="flex flex-col gap-6 lg:col-span-4">
               <div className="rounded-2xl border-2 border-neutral-900 bg-white p-5">
                 <h2 className="text-xs font-black uppercase tracking-wider text-neutral-500">
@@ -2737,6 +2899,92 @@ export default function PillLensApp() {
                     <span className="text-[#EA580C]">{account.caretakerPhone}</span>
                   </p>
                 </div>
+              </div>
+
+              {/* Send Alert to Patient Card (for overdue/passed or any scheduled medicines) */}
+              <div className="rounded-2xl border-2 border-neutral-900 bg-white p-5 shadow-[4px_4px_0px_0px_#111827]">
+                <div className="mb-3 flex items-center justify-between">
+                  <h2 className="flex items-center gap-2 text-sm font-black text-neutral-950">
+                    <Bell className="h-4 w-4 text-[#EA580C]" />
+                    {t.sendPatientAlertTitle}
+                  </h2>
+                  <span className="text-xs font-bold text-neutral-500">
+                    {getScheduledTimeLabel(alertTargetSlot, effectiveSlotTimes)}
+                  </span>
+                </div>
+
+                <div className="mb-3 grid grid-cols-3 gap-2">
+                  {(['morning', 'afternoon', 'night'] as TimeSlot[]).map((slot) => (
+                    <button
+                      type="button"
+                      key={slot}
+                      onClick={() => setAlertTargetSlot(slot)}
+                      className={`rounded-xl border-2 py-2 text-xs font-black transition ${
+                        alertTargetSlot === slot
+                          ? 'border-neutral-900 bg-neutral-900 text-white'
+                          : 'border-neutral-300 bg-[#FAF9F6] text-neutral-700 hover:border-neutral-900'
+                      }`}
+                    >
+                      {getSlotLabel(slot)}
+                    </button>
+                  ))}
+                </div>
+
+                <div className="space-y-2">
+                  {alertSlotMeds.map((med) => {
+                    const logRec = todayLogs[`${med.id}_${alertTargetSlot}`];
+                    const duePassed = isDoseDue(
+                      alertTargetSlot,
+                      effectiveSlotTimes,
+                      effectiveTimezone
+                    );
+                    const btnKey = `${alertTargetSlot}_${med.id}`;
+
+                    return (
+                      <div
+                        key={btnKey}
+                        className="flex items-center justify-between gap-2 rounded-xl border border-neutral-300 bg-[#FAF9F6] px-3 py-2.5"
+                      >
+                        <div>
+                          <p className="text-xs font-black text-neutral-950">{med.drugName}</p>
+                          <p className="text-[11px] font-semibold text-neutral-600">
+                            {logRec?.status === 'taken'
+                              ? t.takenBadge
+                              : logRec?.status === 'missed'
+                              ? t.missedBadge
+                              : duePassed
+                              ? t.overdueLabel
+                              : t.pendingBadge}
+                          </p>
+                        </div>
+
+                        <button
+                          type="button"
+                          disabled={sendingAlertKey === btnKey}
+                          onClick={() =>
+                            handleSendAlertToPatient(alertTargetSlot, med.drugName, btnKey)
+                          }
+                          className="flex items-center gap-1.5 rounded-xl border-2 border-neutral-900 bg-[#EA580C] px-3 py-1.5 text-xs font-black text-white transition hover:bg-[#C2410C] disabled:opacity-60"
+                        >
+                          {sendingAlertKey === btnKey ? (
+                            <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                          ) : (
+                            <Send className="h-3.5 w-3.5" />
+                          )}
+                          <span>
+                            {sendingAlertKey === btnKey ? t.sendingAlert : t.sendAlertBtn}
+                          </span>
+                        </button>
+                      </div>
+                    );
+                  })}
+                </div>
+
+                {alertFeedbackMsg && (
+                  <p className="mt-3 rounded-xl border border-emerald-300 bg-emerald-50 px-3 py-2 text-xs font-black text-[#059669]">
+                    ✓ {alertFeedbackMsg}
+                  </p>
+                )}
               </div>
 
               <SafetyCard
@@ -2769,12 +3017,30 @@ export default function PillLensApp() {
                     {missedTodayList.map((item) => (
                       <div
                         key={item.key}
-                        className="rounded-xl border-2 border-[#DC2626] bg-red-50 p-3"
+                        className="flex items-center justify-between gap-2 rounded-xl border-2 border-[#DC2626] bg-red-50 p-3"
                       >
-                        <p className="text-sm font-black text-neutral-950">{item.medName}</p>
-                        <p className="text-xs font-bold text-[#DC2626]">
-                          {getSlotLabel(item.slot)} · {t.missedBadge} ({item.timestamp})
-                        </p>
+                        <div>
+                          <p className="text-sm font-black text-neutral-950">{item.medName}</p>
+                          <p className="text-xs font-bold text-[#DC2626]">
+                            {getSlotLabel(item.slot)} · {t.missedBadge} ({item.timestamp})
+                          </p>
+                        </div>
+
+                        <button
+                          type="button"
+                          disabled={sendingAlertKey === `missed_${item.key}`}
+                          onClick={() =>
+                            handleSendAlertToPatient(
+                              item.slot,
+                              item.medName,
+                              `missed_${item.key}`
+                            )
+                          }
+                          className="flex shrink-0 items-center gap-1 rounded-xl border-2 border-neutral-900 bg-[#EA580C] px-2.5 py-1.5 text-xs font-black text-white hover:bg-[#C2410C]"
+                        >
+                          <Send className="h-3.5 w-3.5" />
+                          <span>{t.sendAlertBtn}</span>
+                        </button>
                       </div>
                     ))}
                   </div>
@@ -2858,7 +3124,10 @@ export default function PillLensApp() {
                 : `Push error: ${data.error || res.status}`;
             }}
             onSimulateMissed={(med, slot) => {
-              recordDoseStatus(med, slot, 'missed', todayKey, { verifiedBy: 'manual' });
+              recordDoseStatus(med, slot, 'missed', todayKey, {
+                verifiedBy: 'manual',
+                bypassLock: true,
+              });
             }}
             onToggleGrace={() => {
               setGraceOverride((prev) => (prev === null ? 1 : null));
